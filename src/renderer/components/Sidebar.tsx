@@ -7,7 +7,6 @@ import {
   Sparkles,
   Layers,
   ChevronLeft,
-  ChevronRight,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -35,6 +34,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Workspace',
       icon: Layers,
       badge: 'Live',
+      isLive: true,
     },
     {
       id: 'projects',
@@ -46,53 +46,58 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Antigravity',
       icon: Sparkles,
       badge: 'Agent',
+      isLive: false,
     },
     {
       id: 'commander',
       label: 'Desktop Commander',
       icon: Terminal,
       badge: 'Active',
+      isLive: true,
     },
     {
       id: 'bridge',
       label: 'ChatGPT Bridge',
       icon: Radio,
       badge: 'Live',
+      isLive: true,
     },
   ];
 
   return (
     <aside
       className={`${
-        isCollapsed ? 'w-14' : 'w-[248px]'
-      } bg-[#1B1D1F] border-r border-[#292C2F] flex flex-col justify-between py-3.5 select-none shrink-0 transition-all duration-200 z-20`}
+        isCollapsed ? 'w-14' : 'w-56'
+      } bg-[#111113] border-r border-white/[0.06] flex flex-col py-3.5 select-none shrink-0 transition-all duration-200 z-20`}
     >
       {/* Top Brand & Nav Section */}
       <div className={isCollapsed ? 'px-1.5' : 'px-3'}>
-        {/* Brand Header */}
+        {/* Brand Header with Single Collapse/Expand Toggle */}
         <div
-          className={`pb-3 mb-3 border-b border-[#292C2F] flex items-center ${
+          className={`pb-3 mb-3 border-b border-white/[0.06] flex items-center ${
             isCollapsed ? 'justify-center' : 'justify-between px-1'
           }`}
         >
           {isCollapsed ? (
             <button
+              type="button"
               onClick={onToggleCollapse}
               title="Expand Sidebar"
               aria-label="Expand Sidebar"
-              className="cursor-pointer hover:opacity-80 transition-opacity p-0.5"
+              className="cursor-pointer hover:opacity-85 transition-opacity p-0.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42]"
             >
               <KnotLogo showText={false} size={28} />
             </button>
           ) : (
             <>
-              <KnotLogo showText={true} subtitle={true} size={34} />
+              <KnotLogo showText={true} subtitle={true} size={32} />
               {onToggleCollapse && (
                 <button
+                  type="button"
                   onClick={onToggleCollapse}
                   title="Collapse Sidebar"
                   aria-label="Collapse Sidebar"
-                  className="p-1 rounded text-[#A5A5A0] hover:text-[#F0F0ED] hover:bg-[#292C2F] transition-all cursor-pointer"
+                  className="p-1 rounded text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42]"
                 >
                   <ChevronLeft size={16} />
                 </button>
@@ -104,7 +109,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Navigation list */}
         <nav className="space-y-1">
           {!isCollapsed && (
-            <div className="px-2 pb-1.5 text-[10px] font-mono uppercase tracking-wider text-[#A5A5A0]/60 font-semibold">
+            <div className="px-2 pb-1.5 text-[11px] font-mono uppercase tracking-wider text-[#71717A] font-semibold">
               Workstation
             </div>
           )}
@@ -113,22 +118,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
             const isActive = currentTab === item.id;
             return (
               <button
+                type="button"
                 key={item.id}
                 data-testid={`nav-item-${item.id}`}
                 onClick={() => onTabChange(item.id)}
                 title={isCollapsed ? `${item.label}${item.badge ? ` (${item.badge})` : ''}` : undefined}
                 className={`w-full flex items-center ${
                   isCollapsed ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
-                } rounded-lg text-xs font-medium transition-all cursor-pointer relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05252] ${
+                } rounded-lg text-[13px] font-medium transition-colors cursor-pointer relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] ${
                   isActive
-                    ? 'bg-[#292C2F] text-[#F0F0ED] shadow-xs font-semibold border-l-2 border-[#E05252]'
-                    : 'text-[#A5A5A0] hover:bg-[#292C2F]/50 hover:text-[#F0F0ED]'
+                    ? 'bg-[#1E1E24] text-[#F4F4F5] font-semibold border-l-2 border-[#FF6E42]'
+                    : 'text-[#A1A1AA] hover:bg-[#16161A] hover:text-[#F4F4F5]'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Icon
                     size={16}
-                    className={`shrink-0 ${isActive ? 'text-[#E05252]' : 'text-current'}`}
+                    className={`shrink-0 ${isActive ? 'text-[#FF6E42]' : 'text-current'}`}
                   />
                   {!isCollapsed && (
                     <span className="whitespace-nowrap font-medium text-left">
@@ -141,15 +147,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {item.badge && (
                   isCollapsed ? (
                     <span
-                      className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#E05252]"
+                      className={`absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${
+                        item.isLive ? 'bg-[#22C55E]' : 'bg-[#71717A]'
+                      }`}
                       title={item.badge}
                     />
                   ) : (
                     <span
-                      className={`text-[9px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${
-                        isActive
-                          ? 'bg-[#000000] text-[#E05252] border-[#E05252]/40 font-semibold'
-                          : 'bg-[#000000] text-[#A5A5A0]/60 border-[#292C2F]'
+                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${
+                        item.isLive
+                          ? 'bg-[#22C55E]/[0.12] text-[#22C55E] border-[#22C55E]/20'
+                          : 'bg-[#16161A] text-[#71717A] border-white/[0.06]'
                       }`}
                     >
                       {item.badge}
@@ -160,25 +168,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             );
           })}
         </nav>
-      </div>
-
-      {/* Bottom Rail Collapse Trigger */}
-      <div className={isCollapsed ? 'px-1.5' : 'px-3'}>
-        <div className="pt-2 border-t border-[#292C2F]">
-          {onToggleCollapse && (
-            <button
-              onClick={onToggleCollapse}
-              title={isCollapsed ? 'Expand Sidebar' : 'Collapse Rail'}
-              aria-label={isCollapsed ? 'Expand Sidebar' : 'Collapse Rail'}
-              className={`w-full flex items-center justify-center ${
-                isCollapsed ? 'p-2' : 'gap-1.5 py-1.5 font-mono text-[11px]'
-              } rounded text-xs text-[#A5A5A0] hover:text-[#F0F0ED] hover:bg-[#292C2F] transition-all cursor-pointer`}
-            >
-              {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={14} />}
-              {!isCollapsed && <span>Collapse Rail</span>}
-            </button>
-          )}
-        </div>
       </div>
     </aside>
   );

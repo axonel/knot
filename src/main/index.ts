@@ -121,9 +121,9 @@ function getErrorHtml(title: string, details: string): string {
   <title>Knot — ${title}</title>
   <style>
     body {
-      background-color: #000000;
-      color: #F0F0ED;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: #09090B;
+      color: #F4F4F5;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       margin: 0;
       padding: 40px;
       display: flex;
@@ -133,33 +133,33 @@ function getErrorHtml(title: string, details: string): string {
       min-height: 80vh;
     }
     .card {
-      background-color: #1B1D1F;
-      border: 1px solid rgba(224, 82, 82, 0.4);
+      background-color: #111113;
+      border: 1px solid rgba(239, 68, 68, 0.35);
       border-radius: 8px;
       padding: 32px;
       max-width: 680px;
       width: 100%;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     }
     h1 {
-      color: #E05252;
-      font-size: 20px;
+      color: #EF4444;
+      font-size: 18px;
       margin-top: 0;
       display: flex;
       align-items: center;
       gap: 12px;
     }
     p {
-      color: #F0F0ED;
+      color: #F4F4F5;
       line-height: 1.6;
-      font-size: 14px;
+      font-size: 13px;
     }
     pre {
-      background-color: #000000;
-      border: 1px solid rgba(255,255,255,0.1);
+      background-color: #16161A;
+      border: 1px solid rgba(255, 255, 255, 0.06);
       border-radius: 6px;
       padding: 16px;
-      color: #E05252;
+      color: #EF4444;
       font-size: 12px;
       overflow-x: auto;
       white-space: pre-wrap;
@@ -167,7 +167,7 @@ function getErrorHtml(title: string, details: string): string {
     .footer {
       margin-top: 24px;
       font-size: 12px;
-      color: rgba(249, 249, 249, 0.6);
+      color: #71717A;
     }
   </style>
 </head>
@@ -213,7 +213,8 @@ function createWindow(): void {
     minWidth: 840,
     minHeight: 620,
     icon: iconPath,
-    backgroundColor: '#000000',
+    backgroundColor: '#09090B',
+    autoHideMenuBar: true,
     show: false,
     webPreferences: {
       preload: preloadExists ? preloadPath : undefined,

@@ -31,13 +31,13 @@ export const KnotLogo: React.FC<KnotLogoProps> = ({
       {showText && (
         <div className="flex flex-col">
           <div className="flex items-center gap-1.5">
-            <span className="font-semibold tracking-tight text-[#F0F0ED] text-base font-sans">Knot</span>
-            <span className="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#292C2F] text-[#F0F0ED]/90 border border-white/10">
+            <span className="font-semibold tracking-tight text-[#F4F4F5] text-base font-sans">Knot</span>
+            <span className="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#1E1E24] text-[#A1A1AA] border border-white/[0.06]">
               v1.0
             </span>
           </div>
           {subtitle && (
-            <span className="text-[11px] text-[#A5A5A0] tracking-normal font-normal">
+            <span className="text-[11px] text-[#A1A1AA] tracking-normal font-normal">
               Where AI agents work together.
             </span>
           )}

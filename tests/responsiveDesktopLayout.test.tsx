@@ -190,9 +190,12 @@ describe('P0 Responsive Desktop Layout Redesign (Hyprland / Omarchy Linux)', () 
       expect(screen.getAllByText('Workspace').length).toBeGreaterThan(0);
       expect(screen.getByText('Projects & Sessions')).toBeInTheDocument();
       expect(screen.getByText('Desktop Commander')).toBeInTheDocument();
-      expect(screen.getByText('Collapse Rail')).toBeInTheDocument();
+      expect(screen.queryByText('Collapse Rail')).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByText('Collapse Rail'));
+      const collapseButton = screen.getByTitle('Collapse Sidebar');
+      expect(collapseButton).toBeInTheDocument();
+
+      fireEvent.click(collapseButton);
       expect(handleToggle).toHaveBeenCalledTimes(1);
     });
 
@@ -209,7 +212,7 @@ describe('P0 Responsive Desktop Layout Redesign (Hyprland / Omarchy Linux)', () 
 
       expect(container.querySelector('aside')).toHaveClass('w-14');
       expect(screen.queryByText('Where AI agents work together.')).not.toBeInTheDocument();
-      expect(screen.queryByText('Collapse Rail')).not.toBeInTheDocument();
+      expect(screen.queryByTitle('Collapse Sidebar')).not.toBeInTheDocument();
 
       // Expand trigger button is available
       const expandButtons = screen.getAllByTitle('Expand Sidebar');
@@ -332,7 +335,7 @@ describe('P0 Responsive Desktop Layout Redesign (Hyprland / Omarchy Linux)', () 
       await waitFor(() => {
         // Sidebar auto-collapses to icon rail at 960px
         expect(container.querySelector('aside')).toHaveClass('w-14');
-        expect(screen.queryByText('Collapse Rail')).not.toBeInTheDocument();
+        expect(screen.queryByTitle('Collapse Sidebar')).not.toBeInTheDocument();
       });
 
       // User manually expands sidebar if desired
@@ -340,7 +343,7 @@ describe('P0 Responsive Desktop Layout Redesign (Hyprland / Omarchy Linux)', () 
       fireEvent.click(expandBtn);
 
       await waitFor(() => {
-        expect(container.querySelector('aside')).toHaveClass('w-[248px]');
+        expect(container.querySelector('aside')).toHaveClass('w-56');
         expect(screen.getByText('Where AI agents work together.')).toBeInTheDocument();
       });
     });

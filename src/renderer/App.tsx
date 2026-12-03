@@ -48,8 +48,8 @@ export const App: React.FC = () => {
   }, []);
 
   return (
-    <ClickSpark sparkColor="#E05252" sparkSize={6} sparkRadius={22}>
-      <div className="flex h-screen w-screen overflow-hidden bg-[#000000] text-[#F0F0ED] font-sans relative selection:bg-[#E05252]/30 selection:text-[#F0F0ED]">
+    <ClickSpark sparkColor="#FF6E42" sparkSize={6} sparkRadius={22}>
+      <div className="flex h-screen w-screen overflow-hidden bg-[#09090B] text-[#F4F4F5] font-sans relative selection:bg-[#FF6E42]/25 selection:text-[#F4F4F5]">
         {/* Navigation Sidebar */}
         <Sidebar
           currentTab={currentTab}

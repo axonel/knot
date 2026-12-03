@@ -39,10 +39,14 @@
   "homepage": "https://github.com/axonel/knot#readme",
   "dependencies": {
     "chokidar": "^6.0.0",
+    "clsx": "^2.1.1",
     "diff": "^9.0.0",
     "lucide-react": "^1.77.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

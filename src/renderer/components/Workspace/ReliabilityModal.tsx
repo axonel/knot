@@ -449,7 +449,7 @@ export const ReliabilityModal: React.FC<ReliabilityModalProps> = ({ isOpen, onCl
         {/* Modal Footer */}
         <div className="px-6 py-3 bg-[#000000] border-t border-[#F0F0ED]/10 flex items-center justify-between shrink-0">
           <span className="text-[11px] text-[#F0F0ED]/40 font-mono">
-            Knot Runtime v1.0.0 &bull; SQLite Canonical State Authority
+            Knot Runtime v1.0.0 &bull; SQLite Canonical State Authority &bull; Display: Wayland / Hyprland
           </span>
           <button
             onClick={onClose}

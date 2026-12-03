@@ -224,7 +224,7 @@ describe('ChatGPT Bridge Page Redesign & Expanded Navigation', () => {
     });
   });
 
-  it('1. expands the navigation sidebar to approximately 248px without label truncation', async () => {
+  it('1. expands the navigation sidebar to 224px (w-56) without label truncation', async () => {
     const { container } = render(
       <Sidebar
         currentTab="bridge"
@@ -234,7 +234,7 @@ describe('ChatGPT Bridge Page Redesign & Expanded Navigation', () => {
     );
 
     const aside = container.querySelector('aside');
-    expect(aside).toHaveClass('w-[248px]');
+    expect(aside).toHaveClass('w-56');
 
     // Full labels should be present and have whitespace-nowrap
     const commanderSpan = screen.getByText('Desktop Commander');
@@ -261,7 +261,7 @@ describe('ChatGPT Bridge Page Redesign & Expanded Navigation', () => {
       />
     );
 
-    expect(container.querySelector('aside')).toHaveClass('w-[248px]');
+    expect(container.querySelector('aside')).toHaveClass('w-56');
     const collapseBtn = screen.getByTitle('Collapse Sidebar');
     fireEvent.click(collapseBtn);
     expect(onToggle).toHaveBeenCalledTimes(1);

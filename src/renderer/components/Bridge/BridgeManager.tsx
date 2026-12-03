@@ -10,9 +10,12 @@ import type {
 import { ConnectionStatusCard } from './ConnectionStatusCard.js';
 import { BridgeMessagesPanel } from './BridgeMessagesPanel.js';
 import { HandshakeModal } from './HandshakeModal.js';
-import { FolderGit2, RefreshCw, Terminal, Clock, AlertCircle, Zap } from 'lucide-react';
+import { StatusBadge } from '../ui/StatusBadge.js';
+import { deriveBridgeHealth, useSystemStatus } from '../../hooks/useSystemStatus.js';
+import { FolderGit2, RefreshCw, Terminal } from 'lucide-react';
 
 export const BridgeManager: React.FC = () => {
+  const { setBridgeStatus, setTrackedSessionId } = useSystemStatus();
   const [projects, setProjects] = useState<Project[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
@@ -73,12 +76,17 @@ export const BridgeManager: React.FC = () => {
     loadSessions();
   }, [loadSessions]);
 
+  useEffect(() => {
+    setTrackedSessionId(selectedSessionId);
+  }, [selectedSessionId, setTrackedSessionId]);
+
   // Load Bridge Status & Messages when session is selected
   const refreshBridgeData = useCallback(async () => {
     if (!selectedProjectId || !selectedSessionId) {
       if (window.knotApi?.bridge?.getStatus) {
         const s = await window.knotApi.bridge.getStatus();
         setStatus(s);
+        setBridgeStatus(s);
       }
       setMessages([]);
       return;
@@ -89,6 +97,7 @@ export const BridgeManager: React.FC = () => {
       if (window.knotApi?.bridge?.getStatus) {
         const s = await window.knotApi.bridge.getStatus(selectedSessionId);
         setStatus(s);
+        setBridgeStatus(s);
       }
 
       if (window.knotApi?.messages?.list) {
@@ -100,7 +109,7 @@ export const BridgeManager: React.FC = () => {
     } finally {
       setIsSyncing(false);
     }
-  }, [selectedProjectId, selectedSessionId]);
+  }, [selectedProjectId, selectedSessionId, setBridgeStatus]);
 
   useEffect(() => {
     refreshBridgeData();
@@ -165,62 +174,16 @@ export const BridgeManager: React.FC = () => {
     return null;
   };
 
-  const getHeaderStatusBadge = () => {
-    const handshakeState = status?.handshakeState || 'not_configured';
-    switch (handshakeState) {
-      case 'verified':
-        return (
-          <span
-            data-testid="header-status-badge"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-[#1B1D1F] text-[#F0F0ED] border border-[#292C2F]"
-          >
-            <span className="w-2 h-2 rounded-full bg-[#E05252]" />
-            Verified & Active
-          </span>
-        );
-      case 'awaiting_response':
-        return (
-          <span
-            data-testid="header-status-badge"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-[#1B1D1F] text-[#E05252] border border-[#E05252]/40 animate-pulse"
-          >
-            <Clock size={12} />
-            Awaiting Response...
-          </span>
-        );
-      case 'workspace_ready':
-        return (
-          <span
-            data-testid="header-status-badge"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-[#1B1D1F] text-[#F0F0ED] border border-[#292C2F]"
-          >
-            <Zap size={12} className="text-[#A5A5A0]" />
-            Ready for Test
-          </span>
-        );
-      case 'error':
-        return (
-          <span
-            data-testid="header-status-badge"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-[#1B1D1F] text-[#E05252] border border-[#E05252]"
-          >
-            <AlertCircle size={12} />
-            Verification Failed
-          </span>
-        );
-      case 'not_configured':
-      default:
-        return (
-          <span
-            data-testid="header-status-badge"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-[#1B1D1F] text-[#A5A5A0] border border-[#292C2F]"
-          >
-            <Clock size={12} />
-            Not Initialized
-          </span>
-        );
-    }
-  };
+  const bridgeHealth = deriveBridgeHealth(status);
+
+  const getHeaderStatusBadge = () => (
+    <StatusBadge
+      status={bridgeHealth.badgeVariant}
+      label={bridgeHealth.label}
+      pulse={bridgeHealth.pulse}
+      data-testid="header-status-badge"
+    />
+  );
 
   if (isLoading) {
     return (

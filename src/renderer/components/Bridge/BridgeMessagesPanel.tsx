@@ -480,7 +480,7 @@ export const BridgeMessagesPanel: React.FC<BridgeMessagesPanelProps> = ({
             placeholder="Type your markdown instruction or task for ChatGPT..."
             rows={3}
             data-testid="outbound-message-input"
-            className="w-full bg-[#000000] border border-[#292C2F] rounded-lg p-3 text-xs text-[#F0F0ED] placeholder-[#A5A5A0]/50 focus:outline-none focus:border-[#E05252] font-mono resize-none transition-colors"
+            className="w-full bg-[#16161A] border border-white/[0.11] rounded-lg p-3 text-xs text-[#F4F4F5] placeholder-[#71717A] focus:outline-none focus:border-[#FF6E42] font-mono resize-none transition-colors"
           />
         </div>
 
@@ -490,31 +490,31 @@ export const BridgeMessagesPanel: React.FC<BridgeMessagesPanelProps> = ({
             data-testid="composer-feedback"
             className={`p-2 rounded-lg text-xs font-mono flex items-center gap-2 border ${
               feedback.type === 'success'
-                ? 'bg-[#000000] text-[#F0F0ED] border-[#292C2F]'
-                : 'bg-[#000000] text-[#E05252] border-[#E05252]'
+                ? 'bg-[#22C55E]/[0.10] text-[#22C55E] border-[#22C55E]/25'
+                : 'bg-[#EF4444]/[0.10] text-[#EF4444] border-[#EF4444]/30'
             }`}
           >
             {feedback.type === 'success' ? (
-              <Check size={14} className="text-[#E05252]" />
+              <Check size={14} className="text-[#22C55E]" />
             ) : (
-              <AlertTriangle size={14} className="text-[#E05252]" />
+              <AlertTriangle size={14} className="text-[#EF4444]" />
             )}
             <span>{feedback.message}</span>
           </div>
         )}
 
-        <div className="flex items-center justify-between text-[11px] text-[#A5A5A0] flex-wrap gap-2">
+        <div className="flex items-center justify-between text-[11px] text-[#A1A1AA] flex-wrap gap-2">
           <div className="leading-tight font-mono text-[10px]">
-            Atomic write to outbox; single-writer sync to <code className="text-[#F0F0ED]">conversation.md</code>.
+            Atomic write to outbox; single-writer sync to <code className="text-[#F4F4F5]">conversation.md</code>.
           </div>
           <button
             type="submit"
             disabled={!outboundText.trim() || isSending}
             data-testid="send-outbox-btn"
-            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all shadow-xs ${
+            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               outboundText.trim() && !isSending
-                ? 'bg-[#E05252] hover:bg-[#E05252]/90 text-[#F0F0ED] cursor-pointer'
-                : 'bg-[#000000] text-[#A5A5A0]/40 border border-[#292C2F] cursor-not-allowed'
+                ? 'bg-[#FF6E42] hover:bg-[#ff825c] text-[#09090B] cursor-pointer'
+                : 'bg-[#16161A] text-[#71717A] border border-white/[0.06] cursor-not-allowed'
             }`}
           >
             <Send size={13} />

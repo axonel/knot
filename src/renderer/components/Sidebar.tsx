@@ -8,6 +8,11 @@ import {
   Layers,
   ChevronLeft,
 } from 'lucide-react';
+import {
+  useSystemStatus,
+  type SubsystemDotTone,
+  type SubsystemHealth,
+} from '@/renderer/hooks/useSystemStatus.js';
 
 interface SidebarProps {
   currentTab: string;
@@ -17,6 +22,13 @@ interface SidebarProps {
   isFocusMode?: boolean;
 }
 
+const DOT_COLOR_CLASSES: Record<SubsystemDotTone, string> = {
+  healthy: 'bg-[#22C55E]',
+  warning: 'bg-[#F59E0B]',
+  error: 'bg-[#EF4444]',
+  neutral: 'bg-[#71717A]',
+};
+
 export const Sidebar: React.FC<SidebarProps> = ({
   currentTab,
   onTabChange,
@@ -24,17 +36,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleCollapse,
   isFocusMode = false,
 }) => {
+  const { workspace, antigravity, desktopCommander, chatgptBridge } =
+    useSystemStatus();
+
   if (isFocusMode) {
     return null;
   }
 
-  const navItems = [
+  const navItems: Array<{
+    id: string;
+    label: string;
+    icon: React.ComponentType<{ size?: number; className?: string }>;
+    health?: SubsystemHealth;
+  }> = [
     {
       id: 'workspace',
       label: 'Workspace',
       icon: Layers,
-      badge: 'Live',
-      isLive: true,
+      health: workspace,
     },
     {
       id: 'projects',
@@ -45,22 +64,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: 'antigravity',
       label: 'Antigravity',
       icon: Sparkles,
-      badge: 'Agent',
-      isLive: false,
+      health: antigravity,
     },
     {
       id: 'commander',
       label: 'Desktop Commander',
       icon: Terminal,
-      badge: 'Active',
-      isLive: true,
+      health: desktopCommander,
     },
     {
       id: 'bridge',
       label: 'ChatGPT Bridge',
       icon: Radio,
-      badge: 'Live',
-      isLive: true,
+      health: chatgptBridge,
     },
   ];
 
@@ -116,13 +132,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = currentTab === item.id;
+            const dotClass = item.health
+              ? DOT_COLOR_CLASSES[item.health.dotTone]
+              : null;
+
             return (
               <button
                 type="button"
                 key={item.id}
                 data-testid={`nav-item-${item.id}`}
                 onClick={() => onTabChange(item.id)}
-                title={isCollapsed ? `${item.label}${item.badge ? ` (${item.badge})` : ''}` : undefined}
+                title={
+                  isCollapsed
+                    ? `${item.label}${item.health ? ` (${item.health.label})` : ''}`
+                    : undefined
+                }
                 className={`w-full flex items-center ${
                   isCollapsed ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
                 } rounded-lg text-[13px] font-medium transition-colors cursor-pointer relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] ${
@@ -143,26 +167,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   )}
                 </div>
 
-                {/* Badges */}
-                {item.badge && (
-                  isCollapsed ? (
-                    <span
-                      className={`absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${
-                        item.isLive ? 'bg-[#22C55E]' : 'bg-[#71717A]'
-                      }`}
-                      title={item.badge}
-                    />
-                  ) : (
-                    <span
-                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${
-                        item.isLive
-                          ? 'bg-[#22C55E]/[0.12] text-[#22C55E] border-[#22C55E]/20'
-                          : 'bg-[#16161A] text-[#71717A] border-white/[0.06]'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )
+                {/* Minimal 6px semantic status dot */}
+                {item.health && dotClass && (
+                  <span
+                    data-testid={`nav-status-dot-${item.id}`}
+                    data-status-tone={item.health.dotTone}
+                    title={item.health.label}
+                    aria-label={`${item.label} status: ${item.health.label}`}
+                    className={
+                      isCollapsed
+                        ? `absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${dotClass}`
+                        : `w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`
+                    }
+                  />
                 )}
               </button>
             );

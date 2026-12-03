@@ -12,8 +12,10 @@ import { ConversationTimeline, type ActiveToolEvent } from './ConversationTimeli
 import { Composer } from './Composer.js';
 import { StopProcessModal } from '../Safety/StopProcessModal.js';
 import { FolderGit2, RefreshCw } from 'lucide-react';
+import { useSystemStatus } from '../../hooks/useSystemStatus.js';
 
 export const AntigravityWorkspace: React.FC = () => {
+  const { setAntigravityStatus, setTrackedSessionId } = useSystemStatus();
   const [projects, setProjects] = useState<Project[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
@@ -69,6 +71,10 @@ export const AntigravityWorkspace: React.FC = () => {
     loadSessions();
   }, [loadSessions]);
 
+  useEffect(() => {
+    setTrackedSessionId(selectedSessionId);
+  }, [selectedSessionId, setTrackedSessionId]);
+
   // Load Status and History for selected session
   const refreshSessionData = useCallback(async () => {
     if (!selectedSessionId || !window.knotApi?.antigravity) return;
@@ -76,6 +82,7 @@ export const AntigravityWorkspace: React.FC = () => {
     try {
       const s = await window.knotApi.antigravity.getStatus(selectedSessionId);
       setStatus(s);
+      setAntigravityStatus(s);
       setSelectedMode(s.executionMode || 'default');
 
       const history = await window.knotApi.antigravity.getHistory(selectedSessionId);
@@ -83,7 +90,7 @@ export const AntigravityWorkspace: React.FC = () => {
     } catch (err) {
       console.error('Failed to load Antigravity session data:', err);
     }
-  }, [selectedSessionId]);
+  }, [selectedSessionId, setAntigravityStatus]);
 
   useEffect(() => {
     refreshSessionData();

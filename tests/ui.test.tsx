@@ -984,9 +984,9 @@ describe('UI and Branding Components', () => {
         );
 
         expect(screen.getByText('Google Antigravity Agent')).toBeInTheDocument();
-        expect(screen.getByText(/agy v1.5.14/)).toBeInTheDocument();
-        expect(screen.getByText('Ready')).toBeInTheDocument();
-        expect(screen.getByText('Active / Idle')).toBeInTheDocument();
+        expect(screen.getByText(/agy v1\.5\.14/)).toBeInTheDocument();
+        expect(screen.getByTestId('antigravity-status-badge')).toHaveTextContent('Running');
+        expect(screen.queryByText('Stopped')).not.toBeInTheDocument();
         expect(screen.getByText(/conv-knot-001/)).toBeInTheDocument();
         expect(screen.getByText(/PID: 24680/)).toBeInTheDocument();
 

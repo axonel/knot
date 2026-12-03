@@ -163,7 +163,7 @@ export const ReliabilityModal: React.FC<ReliabilityModalProps> = ({ isOpen, onCl
             <button
               onClick={handleReconcile}
               disabled={reconciling || loading}
-              className="px-3.5 py-1.5 rounded text-xs font-bold text-[#000000] bg-[#E05252] hover:bg-[#E05252]/90 flex items-center gap-1.5 transition-colors disabled:opacity-50 shadow-sm"
+              className="px-3.5 py-1.5 rounded text-xs font-bold text-[#09090B] bg-[#FF6E42] hover:bg-[#ff825c] flex items-center gap-1.5 transition-colors disabled:opacity-50 shadow-sm cursor-pointer"
             >
               <Wrench size={13} className={reconciling ? 'animate-spin' : ''} />
               <span>{reconciling ? 'Reconciling...' : 'Run State Reconciliation'}</span>

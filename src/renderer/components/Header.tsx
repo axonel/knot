@@ -1,12 +1,15 @@
 import React from 'react';
 import { GitBranch } from 'lucide-react';
 import { StatusBadge } from './ui/StatusBadge.js';
+import { useSystemStatus } from '@/renderer/hooks/useSystemStatus.js';
 
 interface HeaderProps {
   currentTab?: string;
 }
 
 export const Header: React.FC<HeaderProps> = ({ currentTab = 'workspace' }) => {
+  const { globalConnection } = useSystemStatus();
+
   const getPageName = () => {
     switch (currentTab) {
       case 'commander':
@@ -39,7 +42,12 @@ export const Header: React.FC<HeaderProps> = ({ currentTab = 'workspace' }) => {
           <span>axonel/knot</span>
         </div>
 
-        <StatusBadge status="ready" label="Remote Ready" pulse={true} />
+        <StatusBadge
+          status={globalConnection.badgeVariant}
+          label={globalConnection.label}
+          pulse={globalConnection.pulse}
+          data-testid="global-connection-badge"
+        />
       </div>
     </header>
   );

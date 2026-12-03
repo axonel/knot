@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import type { AntigravityStatus, AntigravityExecutionMode } from '../../../shared/types.js';
+import { StatusBadge } from '../ui/StatusBadge.js';
+import { deriveAntigravityHealth } from '../../hooks/useSystemStatus.js';
 import {
   Sparkles,
   Play,
   Square,
   AlertTriangle,
-  CheckCircle,
-  XCircle,
   Copy,
   Check,
   Folder,
@@ -43,7 +43,14 @@ export const AgentStatusCard: React.FC<AgentStatusCardProps> = ({
   const readiness = capabilities?.readiness ?? 'not_installed';
   const processState = status?.state ?? 'unavailable';
   const isThinking = processState === 'thinking';
-  const isRunning = processState === 'ready' || isThinking || processState === 'starting';
+  const isRunning =
+    processState === 'ready' ||
+    processState === 'running' ||
+    processState === 'waiting_for_input' ||
+    isThinking ||
+    processState === 'starting';
+
+  const health = deriveAntigravityHealth(status);
 
   const copyAuthCommand = () => {
     navigator.clipboard.writeText('agy');
@@ -51,103 +58,31 @@ export const AgentStatusCard: React.FC<AgentStatusCardProps> = ({
     setTimeout(() => setCopiedAuth(false), 2000);
   };
 
-  const getReadinessBadge = () => {
-    switch (readiness) {
-      case 'ready':
-        return (
-          <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            <CheckCircle size={12} /> Ready
-          </span>
-        );
-      case 'auth_required':
-        return (
-          <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-[#E05252]/10 text-[#E05252] border border-[#E05252]/20">
-            <AlertTriangle size={12} /> Authentication Required
-          </span>
-        );
-      case 'not_installed':
-        return (
-          <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-[#E05252]/10 text-[#E05252] border border-[#E05252]/20">
-            <XCircle size={12} /> Not Installed
-          </span>
-        );
-      case 'error':
-        return (
-          <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-rose-500/10 text-rose-400 border border-rose-500/20">
-            <XCircle size={12} /> CLI Error
-          </span>
-        );
-      default:
-        return (
-          <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-[#F0F0ED]/10 text-[#F0F0ED]/70 border border-[#F0F0ED]/20">
-            {readiness}
-          </span>
-        );
-    }
-  };
-
-  const getProcessStateBadge = () => {
-    switch (processState) {
-      case 'thinking':
-        return (
-          <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-[#E05252]/20 text-[#E05252] border border-[#E05252]/40 animate-pulse">
-            <Activity size={12} className="animate-spin" /> Thinking...
-          </span>
-        );
-      case 'ready':
-        return (
-          <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-[#292C2F]/30 text-[#F0F0ED] border border-[#292C2F]">
-            <CheckCircle size={12} className="text-emerald-400" /> Active / Idle
-          </span>
-        );
-      case 'starting':
-        return (
-          <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-[#292C2F]/20 text-[#F0F0ED]/80 border border-[#292C2F]/40">
-            Starting...
-          </span>
-        );
-      case 'stopped':
-        return (
-          <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-[#000000] text-[#F0F0ED]/50 border border-[#F0F0ED]/10">
-            Stopped
-          </span>
-        );
-      case 'authentication_required':
-        return (
-          <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-[#E05252]/20 text-[#E05252] border border-[#E05252]/40">
-            Auth Required
-          </span>
-        );
-      default:
-        return (
-          <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-[#000000] text-[#F0F0ED]/40 border border-[#F0F0ED]/10">
-            {processState}
-          </span>
-        );
-    }
-  };
-
   return (
-    <div className="rounded-xl border border-[#F0F0ED]/10 bg-[#1B1D1F] p-5 shadow-lg space-y-4">
+    <div className="rounded-xl border border-white/[0.06] bg-[#111113] p-5 space-y-4">
       {/* Top Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F0F0ED]/10 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-[#292C2F] flex items-center justify-center text-[#F0F0ED] shadow-inner">
+          <div className="w-10 h-10 rounded-lg bg-[#16161A] border border-white/[0.06] flex items-center justify-center text-[#FF6E42]">
             <Sparkles size={20} />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-[#F0F0ED]">Google Antigravity Agent</h2>
-              {getReadinessBadge()}
-              {getProcessStateBadge()}
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h2 className="text-sm font-semibold text-[#F4F4F5]">Google Antigravity Agent</h2>
+              <StatusBadge
+                status={health.badgeVariant}
+                label={health.label}
+                pulse={health.pulse}
+                data-testid="antigravity-status-badge"
+              />
             </div>
-            <div className="text-xs text-[#F0F0ED]/60 font-mono mt-0.5">
+            <div className="text-xs text-[#A1A1AA] font-mono mt-0.5">
               {isInstalled ? (
                 <span>
                   agy {capabilities?.version ? `v${capabilities.version}` : ''} ({capabilities?.executablePath})
                 </span>
               ) : (
-                <span className="text-[#E05252]">CLI binary 'agy' not detected</span>
+                <span className="text-[#EF4444]">CLI binary &apos;agy&apos; not detected</span>
               )}
             </div>
           </div>
@@ -156,27 +91,28 @@ export const AgentStatusCard: React.FC<AgentStatusCardProps> = ({
         {/* Action Controls */}
         <div className="flex items-center gap-2">
           {/* Mode Selector */}
-          <div className="flex items-center gap-1.5 bg-[#000000] border border-[#F0F0ED]/15 rounded-lg px-2.5 py-1.5">
-            <Cpu size={14} className="text-[#292C2F]" />
-            <span className="text-[11px] text-[#F0F0ED]/60">Mode:</span>
+          <div className="flex items-center gap-1.5 bg-[#16161A] border border-white/[0.11] rounded-lg px-2.5 py-1.5">
+            <Cpu size={14} className="text-[#A1A1AA]" />
+            <span className="text-[11px] text-[#A1A1AA]">Mode:</span>
             <select
               value={selectedMode}
               onChange={(e) => onModeChange(e.target.value as AntigravityExecutionMode)}
               disabled={isRunning || disabled}
-              className="bg-transparent text-xs text-[#F0F0ED] font-mono focus:outline-none cursor-pointer disabled:cursor-not-allowed"
+              className="bg-transparent text-xs text-[#F4F4F5] font-mono focus:outline-none cursor-pointer disabled:cursor-not-allowed"
             >
-              <option value="default" className="bg-[#1B1D1F] text-[#F0F0ED]">default</option>
-              <option value="accept-edits" className="bg-[#1B1D1F] text-[#F0F0ED]">accept-edits</option>
-              <option value="auto" className="bg-[#1B1D1F] text-[#F0F0ED]">auto</option>
-              <option value="plan" className="bg-[#1B1D1F] text-[#F0F0ED]">plan</option>
+              <option value="default" className="bg-[#16161A] text-[#F4F4F5]">default</option>
+              <option value="accept-edits" className="bg-[#16161A] text-[#F4F4F5]">accept-edits</option>
+              <option value="auto" className="bg-[#16161A] text-[#F4F4F5]">auto</option>
+              <option value="plan" className="bg-[#16161A] text-[#F4F4F5]">plan</option>
             </select>
           </div>
 
           {!isRunning ? (
             <button
+              type="button"
               onClick={() => onStart(selectedMode)}
               disabled={!isInstalled || disabled}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#292C2F] text-[#F0F0ED] text-xs font-medium hover:bg-[#292C2F]/80 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF6E42] text-[#09090B] text-xs font-semibold hover:bg-[#ff825c] transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               <Play size={13} />
               <span>Start Agent</span>
@@ -185,8 +121,9 @@ export const AgentStatusCard: React.FC<AgentStatusCardProps> = ({
             <>
               {isThinking && (
                 <button
+                  type="button"
                   onClick={onInterrupt}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E05252]/20 border border-[#E05252]/40 text-[#E05252] text-xs font-medium hover:bg-[#E05252]/30 transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F59E0B]/[0.12] border border-[#F59E0B]/25 text-[#F59E0B] text-xs font-medium hover:bg-[#F59E0B]/20 transition-colors cursor-pointer"
                   title="Interrupt current turn (SIGINT)"
                 >
                   <AlertTriangle size={13} />
@@ -194,8 +131,9 @@ export const AgentStatusCard: React.FC<AgentStatusCardProps> = ({
                 </button>
               )}
               <button
+                type="button"
                 onClick={onStop}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-medium hover:bg-rose-500/30 transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EF4444]/[0.12] border border-[#EF4444]/25 text-[#EF4444] text-xs font-medium hover:bg-[#EF4444]/20 transition-colors cursor-pointer"
                 title="Stop persistent process"
               >
                 <Square size={13} />
@@ -206,9 +144,10 @@ export const AgentStatusCard: React.FC<AgentStatusCardProps> = ({
 
           {status?.cliConversationId && !isRunning && (
             <button
+              type="button"
               onClick={onResume}
               disabled={!isInstalled || disabled}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#000000] border border-[#F0F0ED]/20 text-[#F0F0ED]/80 text-xs font-medium hover:bg-[#000000]/80 hover:text-[#F0F0ED] transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16161A] border border-white/[0.11] text-[#F4F4F5] text-xs font-medium hover:bg-[#1E1E24] transition-colors cursor-pointer disabled:opacity-40"
               title="Resume previous conversation"
             >
               <span>Resume Session</span>
@@ -219,18 +158,19 @@ export const AgentStatusCard: React.FC<AgentStatusCardProps> = ({
 
       {/* Auth Banner if required */}
       {readiness === 'auth_required' && (
-        <div className="rounded-lg bg-[#E05252]/10 border border-[#E05252]/30 p-3 flex items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-[#E05252]">
+        <div className="rounded-lg bg-[#F59E0B]/[0.10] border border-[#F59E0B]/25 p-3 flex items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 text-[#F59E0B]">
             <AlertTriangle size={16} className="shrink-0" />
             <span>
               Google Antigravity authentication is required. Run the command in your terminal to log in:
             </span>
           </div>
           <button
+            type="button"
             onClick={copyAuthCommand}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#000000] border border-[#E05252]/40 font-mono text-[#F0F0ED] hover:bg-[#000000]/80 transition-colors shrink-0"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#16161A] border border-white/[0.11] font-mono text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors shrink-0 cursor-pointer"
           >
-            {copiedAuth ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+            {copiedAuth ? <Check size={12} className="text-[#22C55E]" /> : <Copy size={12} />}
             <span>agy</span>
           </button>
         </div>

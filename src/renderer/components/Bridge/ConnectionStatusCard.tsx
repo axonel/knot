@@ -14,7 +14,9 @@ import {
   Eye,
   X,
 } from 'lucide-react';
-import type { BridgeStatusInfo, HandshakeState } from '../../../shared/types.js';
+import type { BridgeStatusInfo } from '../../../shared/types.js';
+import { StatusBadge } from '../ui/StatusBadge.js';
+import { deriveBridgeHealth } from '../../hooks/useSystemStatus.js';
 
 interface ConnectionStatusCardProps {
   status: BridgeStatusInfo | null;
@@ -52,82 +54,31 @@ export const ConnectionStatusCard: React.FC<ConnectionStatusCardProps> = ({
     }
   };
 
-  const getHandshakeBadge = (state: HandshakeState) => {
-    switch (state) {
-      case 'verified':
-        return (
-          <span
-            data-testid="connection-badge"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-[#000000] text-[#F0F0ED] border border-[#292C2F]"
-          >
-            <span className="w-2 h-2 rounded-full bg-[#E05252]" />
-            Verified & Active
-          </span>
-        );
-      case 'awaiting_response':
-        return (
-          <span
-            data-testid="connection-badge"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-[#000000] text-[#E05252] border border-[#E05252]/40 animate-pulse"
-          >
-            <Clock size={12} className="text-[#E05252]" />
-            Awaiting Response...
-          </span>
-        );
-      case 'workspace_ready':
-        return (
-          <span
-            data-testid="connection-badge"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-[#000000] text-[#F0F0ED] border border-[#292C2F]"
-          >
-            <Zap size={12} className="text-[#A5A5A0]" />
-            Ready for Test
-          </span>
-        );
-      case 'error':
-        return (
-          <span
-            data-testid="connection-badge"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-[#000000] text-[#E05252] border border-[#E05252]"
-          >
-            <AlertCircle size={12} className="text-[#E05252]" />
-            Verification Failed
-          </span>
-        );
-      case 'not_configured':
-      default:
-        return (
-          <span
-            data-testid="connection-badge"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-[#000000] text-[#A5A5A0] border border-[#292C2F]"
-          >
-            <Clock size={12} className="text-[#A5A5A0]" />
-            Not Initialized
-          </span>
-        );
-    }
-  };
-
   const bridgeRoot = status?.bridgeRoot || 'Detecting...';
   const isDCActive = status?.desktopCommanderRunning ?? false;
-  const handshakeState = status?.handshakeState || 'not_configured';
   const hasSession = Boolean(selectedProjectId && selectedSessionId);
-  const isWorkspaceReady = Boolean(status?.sessionPaths || status?.workspaceInitialized);
+  const bridgeHealth = deriveBridgeHealth(status);
+  const isWorkspaceReady = bridgeHealth.isInitialized;
 
   return (
-    <div className="rounded-xl border border-[#292C2F] bg-[#1B1D1F] p-4.5 space-y-4 select-none">
+    <div className="rounded-xl border border-white/[0.06] bg-[#111113] p-4.5 space-y-4 select-none">
       {/* Top Overview Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[#292C2F]">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-white/[0.06]">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-[#000000] border border-[#292C2F] flex items-center justify-center text-[#E05252] shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-[#16161A] border border-white/[0.06] flex items-center justify-center text-[#FF6E42] shrink-0">
             <Radio size={16} />
           </div>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h3 className="text-sm font-semibold text-[#F0F0ED]">ChatGPT Filesystem Bridge</h3>
-              {getHandshakeBadge(handshakeState)}
+              <h3 className="text-sm font-semibold text-[#F4F4F5]">ChatGPT Filesystem Bridge</h3>
+              <StatusBadge
+                status={bridgeHealth.badgeVariant}
+                label={bridgeHealth.label}
+                pulse={bridgeHealth.pulse}
+                data-testid="connection-badge"
+              />
             </div>
-            <p className="text-xs text-[#A5A5A0] mt-0.5">
+            <p className="text-xs text-[#A1A1AA] mt-0.5">
               Bidirectional local filesystem synchronization with Desktop Commander MCP
             </p>
           </div>
@@ -136,23 +87,25 @@ export const ConnectionStatusCard: React.FC<ConnectionStatusCardProps> = ({
         <div className="flex items-center gap-2">
           {hasSession && !isWorkspaceReady && (
             <button
+              type="button"
               onClick={onInitWorkspace}
               disabled={isInitializing}
               data-testid="init-workspace-btn"
-              className="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[#292C2F] hover:bg-[#292C2F]/80 text-[#F0F0ED] transition-colors border border-[#292C2F] cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[#1E1E24] hover:bg-[#27272F] text-[#F4F4F5] transition-colors border border-white/[0.11] cursor-pointer disabled:opacity-50"
             >
               {isInitializing ? 'Initializing...' : 'Initialize Session Workspace'}
             </button>
           )}
 
           <button
+            type="button"
             onClick={onOpenTestModal}
             disabled={!hasSession || !isWorkspaceReady}
             data-testid="test-connection-btn"
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all shadow-xs ${
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               hasSession && isWorkspaceReady
-                ? 'bg-[#E05252] hover:bg-[#E05252]/90 text-[#F0F0ED] cursor-pointer'
-                : 'bg-[#000000] text-[#A5A5A0]/40 border border-[#292C2F] cursor-not-allowed'
+                ? 'bg-[#FF6E42] hover:bg-[#ff825c] text-[#09090B] cursor-pointer'
+                : 'bg-[#16161A] text-[#71717A] border border-white/[0.06] cursor-not-allowed'
             }`}
             title={!hasSession ? 'Select a project and session first' : undefined}
           >
@@ -165,130 +118,137 @@ export const ConnectionStatusCard: React.FC<ConnectionStatusCardProps> = ({
       {/* Restrained 4-Column Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {/* 1. Bridge Status */}
-        <div className="p-3 rounded-lg bg-[#000000] border border-[#292C2F] space-y-1.5 flex flex-col justify-between">
+        <div className="p-3 rounded-lg bg-[#16161A] border border-white/[0.06] space-y-1.5 flex flex-col justify-between">
           <div>
-            <div className="text-[10px] text-[#A5A5A0] font-mono uppercase tracking-wider">
+            <div className="text-[10px] text-[#A1A1AA] font-mono uppercase tracking-wider">
               Bridge State
             </div>
-            <div className="text-xs font-semibold text-[#F0F0ED] mt-1 flex items-center gap-1.5">
-              {isWorkspaceReady ? (
+            <div className="text-xs font-semibold text-[#F4F4F5] mt-1 flex items-center gap-1.5">
+              {bridgeHealth.effectiveHandshakeState === 'error' ? (
                 <>
-                  <CheckCircle2 size={13} className="text-[#E05252]" />
-                  <span>Workspace Initialized</span>
+                  <AlertCircle size={13} className="text-[#EF4444]" />
+                  <span>{bridgeHealth.tileLabel}</span>
+                </>
+              ) : isWorkspaceReady ? (
+                <>
+                  <CheckCircle2 size={13} className="text-[#22C55E]" />
+                  <span>{bridgeHealth.tileLabel}</span>
                 </>
               ) : (
                 <>
-                  <Clock size={13} className="text-[#A5A5A0]" />
-                  <span>Not Initialized</span>
+                  <Clock size={13} className="text-[#71717A]" />
+                  <span>{bridgeHealth.tileLabel}</span>
                 </>
               )}
             </div>
           </div>
-          <div className="text-[10px] text-[#A5A5A0] font-mono pt-1 border-t border-[#292C2F]/60">
+          <div className="text-[10px] text-[#A1A1AA] font-mono pt-1 border-t border-white/[0.06]">
             Protocol: KNOT_MESSAGE_V1
           </div>
         </div>
 
         {/* 2. Bridge Root */}
-        <div className="p-3 rounded-lg bg-[#000000] border border-[#292C2F] space-y-1.5 flex flex-col justify-between">
+        <div className="p-3 rounded-lg bg-[#16161A] border border-white/[0.06] space-y-1.5 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between text-[10px] text-[#A5A5A0] font-mono uppercase tracking-wider">
+            <div className="flex items-center justify-between text-[10px] text-[#A1A1AA] font-mono uppercase tracking-wider">
               <span className="flex items-center gap-1">
-                <Folder size={11} className="text-[#A5A5A0]" />
+                <Folder size={11} className="text-[#A1A1AA]" />
                 Bridge Root
               </span>
               <div className="flex items-center gap-1">
                 <button
+                  type="button"
                   onClick={() => handleCopyPath(bridgeRoot)}
                   title="Copy Bridge Path"
                   aria-label="Copy Bridge Path"
                   data-testid="copy-bridge-path-btn"
-                  className="p-1 text-[#A5A5A0] hover:text-[#F0F0ED] transition-colors cursor-pointer"
+                  className="p-1 text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors cursor-pointer"
                 >
-                  {copied ? <Check size={12} className="text-[#E05252]" /> : <Copy size={12} />}
+                  {copied ? <Check size={12} className="text-[#22C55E]" /> : <Copy size={12} />}
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleOpenFolder(bridgeRoot)}
                   title="Open Bridge Folder"
                   aria-label="Open Bridge Folder"
                   data-testid="open-bridge-folder-btn"
-                  className="p-1 text-[#A5A5A0] hover:text-[#F0F0ED] transition-colors cursor-pointer"
+                  className="p-1 text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors cursor-pointer"
                 >
                   <ExternalLink size={12} />
                 </button>
               </div>
             </div>
             <div
-              className="font-mono text-[11px] text-[#F0F0ED] truncate mt-1"
+              className="font-mono text-[11px] text-[#F4F4F5] truncate mt-1"
               title={bridgeRoot}
               data-testid="bridge-root-path"
             >
               {bridgeRoot}
             </div>
           </div>
-          <div className="text-[10px] text-[#A5A5A0] font-mono pt-1 border-t border-[#292C2F]/60 truncate">
+          <div className="text-[10px] text-[#A1A1AA] font-mono pt-1 border-t border-white/[0.06] truncate">
             Strict 256 KB file cap
           </div>
         </div>
 
         {/* 3. Desktop Commander Remote */}
-        <div className="p-3 rounded-lg bg-[#000000] border border-[#292C2F] space-y-1.5 flex flex-col justify-between">
+        <div className="p-3 rounded-lg bg-[#16161A] border border-white/[0.06] space-y-1.5 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between text-[10px] text-[#A5A5A0] font-mono uppercase tracking-wider">
+            <div className="flex items-center justify-between text-[10px] text-[#A1A1AA] font-mono uppercase tracking-wider">
               <span className="flex items-center gap-1">
-                <Terminal size={11} className="text-[#A5A5A0]" />
+                <Terminal size={11} className="text-[#A1A1AA]" />
                 Desktop Commander
               </span>
               <span
                 className={`w-2 h-2 rounded-full ${
-                  isDCActive ? 'bg-[#E05252]' : 'bg-[#292C2F]'
+                  isDCActive ? 'bg-[#22C55E]' : 'bg-[#71717A]'
                 }`}
               />
             </div>
-            <div className="text-xs font-semibold text-[#F0F0ED] mt-1 flex items-center gap-1.5">
+            <div className="text-xs font-semibold text-[#F4F4F5] mt-1 flex items-center gap-1.5">
               <span>{isDCActive ? 'Process Active' : 'Process Inactive'}</span>
             </div>
           </div>
-          <div className="text-[10px] text-[#A5A5A0] font-mono pt-1 border-t border-[#292C2F]/60 truncate">
+          <div className="text-[10px] text-[#A1A1AA] font-mono pt-1 border-t border-white/[0.06] truncate">
             {isDCActive ? 'Child process running on stdio' : 'Start from Desktop Commander tab'}
           </div>
         </div>
 
         {/* 4. MCP Scope */}
-        <div className="p-3 rounded-lg bg-[#000000] border border-[#292C2F] space-y-1.5 flex flex-col justify-between">
+        <div className="p-3 rounded-lg bg-[#16161A] border border-white/[0.06] space-y-1.5 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between text-[10px] text-[#A5A5A0] font-mono uppercase tracking-wider">
+            <div className="flex items-center justify-between text-[10px] text-[#A1A1AA] font-mono uppercase tracking-wider">
               <span className="flex items-center gap-1">
-                <ShieldCheck size={11} className="text-[#A5A5A0]" />
+                <ShieldCheck size={11} className="text-[#A1A1AA]" />
                 MCP Scope
               </span>
-              <span className="text-[10px] font-mono text-[#A5A5A0]">read / write</span>
+              <span className="text-[10px] font-mono text-[#A1A1AA]">read / write</span>
             </div>
-            <div className="text-xs text-[#F0F0ED] mt-1 truncate">
+            <div className="text-xs text-[#F4F4F5] mt-1 truncate tabular-nums">
               {status?.lastVerifiedAt ? (
                 <span>Verified: {new Date(status.lastVerifiedAt).toLocaleTimeString()}</span>
               ) : (
-                <span className="text-[#A5A5A0]">Never verified</span>
+                <span className="text-[#A1A1AA]">Never verified</span>
               )}
             </div>
           </div>
-          <div className="text-[10px] text-[#A5A5A0] font-mono pt-1 border-t border-[#292C2F]/60 truncate">
+          <div className="text-[10px] text-[#A1A1AA] font-mono pt-1 border-t border-white/[0.06] truncate">
             UUID validated, isolated sandbox
           </div>
         </div>
       </div>
 
       {/* Watcher and Outbox Diagnostics Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-lg bg-[#000000] border border-[#292C2F] text-[11px] font-mono text-[#A5A5A0]">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-lg bg-[#16161A] border border-white/[0.06] text-[11px] font-mono text-[#A1A1AA]">
         <div className="flex items-center gap-2">
           <span
             className={`w-2 h-2 rounded-full ${
-              status?.watcherActive ? 'bg-[#E05252]' : 'bg-[#292C2F]'
+              status?.watcherActive ? 'bg-[#22C55E]' : 'bg-[#71717A]'
             }`}
           />
           <span>
             Watcher:{' '}
-            <strong className="text-[#F0F0ED]">
+            <strong className="text-[#F4F4F5]">
               {status?.watcherActive
                 ? `${status.watchedSessionsCount ?? 1} session inbox(es) active`
                 : 'Offline'}
@@ -298,14 +258,14 @@ export const ConnectionStatusCard: React.FC<ConnectionStatusCardProps> = ({
 
         <div className="flex items-center gap-3 flex-wrap">
           {status?.antigravityRunning && (
-            <span className="text-[#E05252] font-semibold flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#E05252]" />
+            <span className="text-[#22C55E] font-semibold flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
               Antigravity Executing
             </span>
           )}
 
           {typeof status?.unreadResultsCount === 'number' && status.unreadResultsCount > 0 && (
-            <span className="px-2 py-0.5 rounded bg-[#292C2F] text-[#F0F0ED] border border-[#292C2F]">
+            <span className="px-2 py-0.5 rounded bg-[#1E1E24] text-[#F4F4F5] border border-white/[0.06]">
               {status.unreadResultsCount} unread outbox result(s)
             </span>
           )}

@@ -389,7 +389,7 @@ export const ContextVaultPanel: React.FC<ContextVaultPanelProps> = ({
           <Magnet padding={10} disabled={false}>
             <button
               onClick={() => handleOpenCreateModal()}
-              className="px-3 py-1.5 rounded-lg bg-[#E05252] text-[#F0F0ED] font-bold text-xs flex items-center gap-1.5 hover:bg-[#ef6565] transition-all shadow-sm cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-[#FF6E42] text-[#09090B] font-semibold text-xs flex items-center gap-1.5 hover:bg-[#ff825c] transition-colors cursor-pointer"
             >
               <Plus size={14} />
               <span>New Document</span>
@@ -958,7 +958,7 @@ export const ContextVaultPanel: React.FC<ContextVaultPanelProps> = ({
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-lg bg-[#E05252] text-black font-bold text-xs hover:bg-[#E05252]/90"
+                className="px-4 py-2 rounded-lg bg-[#FF6E42] text-[#09090B] font-semibold text-xs hover:bg-[#ff825c] cursor-pointer"
               >
                 Create Document
               </button>
@@ -1048,7 +1048,7 @@ export const ContextVaultPanel: React.FC<ContextVaultPanelProps> = ({
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-lg bg-[#E05252] text-black font-bold text-xs hover:bg-[#E05252]/90"
+                className="px-4 py-2 rounded-lg bg-[#FF6E42] text-[#09090B] font-semibold text-xs hover:bg-[#ff825c] cursor-pointer"
               >
                 Save Revision {selectedDoc.currentRevision + 1}
               </button>
@@ -1081,10 +1081,10 @@ export const ContextVaultPanel: React.FC<ContextVaultPanelProps> = ({
               </button>
               <button
                 onClick={() => handleArchiveToggle(docToArchive)}
-                className={`px-4 py-2 rounded-lg text-xs font-bold ${
+                className={`px-4 py-2 rounded-lg text-xs font-bold cursor-pointer ${
                   docToArchive.isArchived
-                    ? 'bg-[#292C2F] text-[#F0F0ED] hover:bg-[#292C2F]/80'
-                    : 'bg-[#E05252] text-black hover:bg-[#E05252]/90'
+                    ? 'bg-[#1E1E24] text-[#F4F4F5] hover:bg-[#27272F]'
+                    : 'bg-[#EF4444] text-[#F4F4F5] hover:bg-[#dc2626]'
                 }`}
               >
                 {docToArchive.isArchived ? 'Confirm Restore' : 'Confirm Archive'}

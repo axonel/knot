@@ -190,14 +190,14 @@ describe('Phase 1 UI Primitives & App Shell', () => {
   });
 
   describe('Global Header', () => {
-    it('uses 44px height (h-11), hides Wayland/Hyprland label, and displays emerald Remote Ready badge', () => {
+    it('uses 44px height (h-11), hides Wayland/Hyprland label, and displays Offline badge when no backend is connected', () => {
       const { container } = render(<Header currentTab="workspace" />);
       const header = container.querySelector('header');
       expect(header).toHaveClass('h-11');
       expect(screen.queryByText(/Wayland/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/Hyprland/i)).not.toBeInTheDocument();
-      expect(screen.getByText('Remote Ready')).toBeInTheDocument();
-      expect(screen.getByTestId('status-badge')).toHaveClass('text-[#22C55E]');
+      expect(screen.getByText('Offline')).toBeInTheDocument();
+      expect(screen.getByTestId('global-connection-badge')).toHaveClass('text-[#71717A]');
     });
   });
 });

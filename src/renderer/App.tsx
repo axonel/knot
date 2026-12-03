@@ -8,6 +8,7 @@ import { AntigravityWorkspace } from './components/Antigravity/AntigravityWorksp
 import { CollaborationWorkspace } from './components/Workspace/CollaborationWorkspace.js';
 import { isEditableTarget } from './utils/keyboardUtils.js';
 import { ClickSpark } from './components/ReactBits/index.js';
+import { SystemStatusProvider } from './hooks/useSystemStatus.js';
 
 export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState('workspace');
@@ -48,16 +49,17 @@ export const App: React.FC = () => {
   }, []);
 
   return (
-    <ClickSpark sparkColor="#FF6E42" sparkSize={6} sparkRadius={22}>
-      <div className="flex h-screen w-screen overflow-hidden bg-[#09090B] text-[#F4F4F5] font-sans relative selection:bg-[#FF6E42]/25 selection:text-[#F4F4F5]">
-        {/* Navigation Sidebar */}
-        <Sidebar
-          currentTab={currentTab}
-          onTabChange={setCurrentTab}
-          isCollapsed={isSidebarCollapsed}
-          onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
-          isFocusMode={isFocusMode}
-        />
+    <SystemStatusProvider>
+      <ClickSpark sparkColor="#FF6E42" sparkSize={6} sparkRadius={22}>
+        <div className="flex h-screen w-screen overflow-hidden bg-[#09090B] text-[#F4F4F5] font-sans relative selection:bg-[#FF6E42]/25 selection:text-[#F4F4F5]">
+          {/* Navigation Sidebar */}
+          <Sidebar
+            currentTab={currentTab}
+            onTabChange={setCurrentTab}
+            isCollapsed={isSidebarCollapsed}
+            onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+            isFocusMode={isFocusMode}
+          />
 
         {/* Main Content Area */}
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative z-10">
@@ -92,6 +94,7 @@ export const App: React.FC = () => {
         </div>
       </div>
     </ClickSpark>
+    </SystemStatusProvider>
   );
 };
 

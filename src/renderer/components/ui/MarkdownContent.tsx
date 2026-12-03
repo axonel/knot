@@ -131,7 +131,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({
             </li>
           ),
           blockquote: ({ children }) => (
-            <blockquote className="border-l-2 border-[#FF6E42]/50 bg-[#16161A] px-3 py-2 rounded-r text-[#A1A1AA] my-2">
+            <blockquote className="rounded-md border border-white/[0.06] bg-[#16161A] px-3 py-2 text-[#A1A1AA] my-2">
               {children}
             </blockquote>
           ),

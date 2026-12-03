@@ -271,18 +271,20 @@ export const ConnectionStatusCard: React.FC<ConnectionStatusCardProps> = ({
           )}
 
           {status?.latestDispatchedTask && (
-            <div className="flex items-center gap-1.5 text-[#A5A5A0]">
+            <div className="flex items-center gap-1.5 text-[#A1A1AA]">
               <span>Dispatched:</span>
               <span
-                className="text-[#F0F0ED] truncate max-w-[200px] sm:max-w-[320px]"
+                className="text-[#F4F4F5] truncate max-w-[200px] sm:max-w-[320px]"
                 title={status.latestDispatchedTask.title}
               >
                 {status.latestDispatchedTask.title}
               </span>
               <button
+                type="button"
                 onClick={() => setIsDetailModalOpen(true)}
                 title="Inspect Full Dispatched Summary"
-                className="p-0.5 hover:text-[#F0F0ED] transition-colors cursor-pointer"
+                aria-label="Inspect Full Dispatched Summary"
+                className="p-0.5 hover:text-[#F4F4F5] transition-colors cursor-pointer"
               >
                 <Eye size={12} />
               </button>

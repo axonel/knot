@@ -96,101 +96,108 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80">
-      <div className="relative w-full max-w-3xl max-h-[90vh] bg-[#1B1D1F] border border-[#292C2F] rounded-lg shadow-2xl flex flex-col overflow-hidden text-[#F0F0ED]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#09090B]/80 backdrop-blur-xs">
+      <div className="relative w-full max-w-3xl max-h-[90vh] bg-[#111113] border border-white/[0.11] rounded-xl shadow-2xl flex flex-col overflow-hidden text-[#F4F4F5]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#292C2F]/60 bg-[#000000]/40">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.06] bg-[#16161A]">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded bg-[#292C2F]/30 text-[#E05252]">
-              <ShieldAlert size={20} />
+            <div className="p-2 rounded-lg bg-[#1E1E24] border border-white/[0.06] text-[#FF6E42]">
+              <ShieldAlert size={18} />
             </div>
             <div>
-              <h2 className="text-base font-bold text-[#F0F0ED]">
-                Security Boundaries & Threat Hardening
+              <h2 className="text-sm font-semibold text-[#F4F4F5]">
+                Security Boundaries &amp; Threat Hardening
               </h2>
-              <p className="text-xs text-[#F0F0ED]/60">
+              <p className="text-xs text-[#A1A1AA]">
                 Permission model, execution safeguards, and filesystem isolation
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={fetchDiagnostics}
               disabled={loading}
               title="Refresh Security Status"
-              className="p-1.5 rounded hover:bg-[#292C2F]/40 text-[#F0F0ED]/80 transition-colors disabled:opacity-50"
+              aria-label="Refresh Security Status"
+              className="p-1.5 rounded-lg hover:bg-[#1E1E24] text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors disabled:opacity-50 cursor-pointer"
             >
-              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
             </button>
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded hover:bg-[#292C2F]/40 text-[#F0F0ED]/80 transition-colors"
+              title="Close Security Modal"
+              aria-label="Close Security Modal"
+              className="p-1.5 rounded-lg hover:bg-[#1E1E24] text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors cursor-pointer"
             >
-              <X size={18} />
+              <X size={16} />
             </button>
           </div>
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto space-y-6 flex-1 text-xs">
+        <div className="p-6 overflow-y-auto space-y-5 flex-1 text-xs">
           {error && (
-            <div className="p-3 bg-[#E05252]/10 border border-[#E05252]/50 rounded text-[#E05252] flex items-center gap-2">
+            <div className="p-3 bg-[#EF4444]/[0.12] border border-[#EF4444]/30 rounded-lg text-[#EF4444] flex items-center gap-2">
               <AlertTriangle size={16} />
               <span>{error}</span>
             </div>
           )}
 
           {/* Project Trust Policy Card */}
-          <div className="p-4 bg-[#000000]/60 border border-[#292C2F]/60 rounded space-y-3">
-            <div className="flex items-center justify-between">
+          <div className="p-4 bg-[#16161A] border border-white/[0.06] rounded-xl space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <Lock size={16} className="text-[#E05252]" />
-                <span className="font-bold text-sm text-[#F0F0ED]">Project Trust Policy</span>
+                <Lock size={15} className="text-[#A1A1AA]" />
+                <span className="font-semibold text-sm text-[#F4F4F5]">Project Trust Policy</span>
                 {project && (
-                  <span className="px-2 py-0.5 rounded text-[11px] bg-[#292C2F]/40 text-[#F0F0ED]/80 border border-[#292C2F]">
+                  <span className="px-2 py-0.5 rounded text-[11px] bg-[#1E1E24] text-[#A1A1AA] border border-white/[0.06]">
                     {project.name}
                   </span>
                 )}
               </div>
               <span
-                className={`px-2.5 py-1 rounded text-xs font-bold uppercase tracking-wider ${
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold uppercase tracking-wider border ${
                   currentPolicy === 'trusted'
-                    ? 'bg-[#E05252]/20 text-[#E05252] border border-[#E05252]/50'
-                    : 'bg-[#292C2F]/40 text-[#F0F0ED] border border-[#292C2F]'
+                    ? 'bg-[#F59E0B]/[0.12] text-[#F59E0B] border-[#F59E0B]/30'
+                    : 'bg-[#22C55E]/[0.12] text-[#22C55E] border-[#22C55E]/25'
                 }`}
               >
                 {currentPolicy === 'trusted' ? 'Trusted (Opt-in)' : 'Approval Required (Default)'}
               </span>
             </div>
 
-            <p className="text-[#F0F0ED]/70 leading-relaxed">
+            <p className="text-[#A1A1AA] leading-relaxed">
               {currentPolicy === 'trusted'
                 ? 'Tasks classified as safe will be automatically approved and dispatched. Tasks with sensitive keywords (credentials, filesystem deletion, environment configuration) or ambiguous instructions strictly require manual user approval.'
                 : 'All inbound task assignments from ChatGPT require explicit user review and approval before Antigravity execution is allowed. This is the secure, fail-safe default.'}
             </p>
 
             {showConfirmTrust && (
-              <div className="p-3 bg-[#E05252]/10 border border-[#E05252]/40 rounded space-y-2">
-                <div className="flex items-center gap-2 text-[#E05252] font-bold">
+              <div className="p-3 bg-[#F59E0B]/[0.10] border border-[#F59E0B]/30 rounded-lg space-y-2">
+                <div className="flex items-center gap-2 text-[#F59E0B] font-semibold">
                   <AlertTriangle size={14} />
                   <span>Confirm Switching to Trusted Mode</span>
                 </div>
-                <p className="text-[#F0F0ED]/80">
+                <p className="text-[#F4F4F5]/85">
                   Tasks from ChatGPT will automatically execute without manual prompts unless they
                   touch sensitive operations. Ensure you understand the prompts ChatGPT will
                   dispatch.
                 </p>
                 <div className="flex items-center gap-2 pt-1">
                   <button
+                    type="button"
                     onClick={handleTogglePolicy}
                     disabled={updating}
-                    className="px-3 py-1 bg-[#E05252] hover:bg-[#E05252]/90 text-[#000000] font-bold rounded text-xs transition-colors"
+                    className="px-3 py-1 bg-[#F59E0B] hover:bg-[#fbbf24] text-[#09090B] font-semibold rounded-md text-xs transition-colors cursor-pointer"
                   >
-                    Confirm & Enable Trusted Mode
+                    Confirm &amp; Enable Trusted Mode
                   </button>
                   <button
+                    type="button"
                     onClick={() => setShowConfirmTrust(false)}
-                    className="px-3 py-1 bg-transparent hover:bg-[#292C2F]/40 text-[#F0F0ED] rounded text-xs border border-[#292C2F] transition-colors"
+                    className="px-3 py-1 bg-[#16161A] hover:bg-[#1E1E24] text-[#F4F4F5] rounded-md text-xs border border-white/[0.11] transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -201,12 +208,13 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({
             {!showConfirmTrust && project && (
               <div className="pt-1">
                 <button
+                  type="button"
                   onClick={handleTogglePolicy}
                   disabled={updating}
-                  className={`px-3 py-1.5 rounded font-medium text-xs transition-colors border ${
+                  className={`px-3 py-1.5 rounded-lg font-medium text-xs transition-colors border cursor-pointer ${
                     currentPolicy === 'trusted'
-                      ? 'bg-[#292C2F]/40 hover:bg-[#292C2F] text-[#F0F0ED] border-[#292C2F]'
-                      : 'bg-[#E05252]/20 hover:bg-[#E05252]/30 text-[#E05252] border-[#E05252]/50'
+                      ? 'bg-[#1E1E24] hover:bg-[#27272F] text-[#F4F4F5] border-white/[0.11]'
+                      : 'bg-[#F59E0B]/[0.12] hover:bg-[#F59E0B]/20 text-[#F59E0B] border-[#F59E0B]/30'
                   }`}
                 >
                   {currentPolicy === 'trusted'
@@ -220,29 +228,29 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({
           {/* Grid of Safeguards */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Task Authorization & Content Hash Binding */}
-            <div className="p-4 bg-[#000000]/40 border border-[#292C2F]/40 rounded space-y-2">
-              <div className="flex items-center gap-2 font-bold text-[#F0F0ED]">
-                <FileCode size={14} className="text-[#E05252]" />
-                <span>Task Authorization & Integrity</span>
+            <div className="p-4 bg-[#16161A] border border-white/[0.06] rounded-xl space-y-2">
+              <div className="flex items-center gap-2 font-semibold text-[#F4F4F5]">
+                <FileCode size={14} className="text-[#FF6E42]" />
+                <span>Task Authorization &amp; Integrity</span>
               </div>
-              <ul className="space-y-1.5 text-[#F0F0ED]/70">
+              <ul className="space-y-1.5 text-[#A1A1AA]">
                 <li className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#E05252] shrink-0" />
+                  <CheckCircle size={12} className="text-[#22C55E] shrink-0" />
                   <span>Deterministic SHA-256 content hashing on all tasks</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#E05252] shrink-0" />
+                  <CheckCircle size={12} className="text-[#22C55E] shrink-0" />
                   <span>Approvals bound to hash; modified tasks invalidate approval</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#E05252] shrink-0" />
+                  <CheckCircle size={12} className="text-[#22C55E] shrink-0" />
                   <span>Retried tasks reset approval state to awaiting approval</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#E05252] shrink-0" />
+                  <CheckCircle size={12} className="text-[#22C55E] shrink-0" />
                   <span>
                     Pending approvals:{' '}
-                    <strong className="text-[#F0F0ED]">
+                    <strong className="text-[#F4F4F5] tabular-nums">
                       {diagnostics?.taskAuthorization.pendingApprovalsCount ?? 0}
                     </strong>
                   </span>
@@ -251,99 +259,100 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({
             </div>
 
             {/* Antigravity CLI Permissions */}
-            <div className="p-4 bg-[#000000]/40 border border-[#292C2F]/40 rounded space-y-2">
-              <div className="flex items-center gap-2 font-bold text-[#F0F0ED]">
-                <ShieldCheck size={14} className="text-[#E05252]" />
+            <div className="p-4 bg-[#16161A] border border-white/[0.06] rounded-xl space-y-2">
+              <div className="flex items-center gap-2 font-semibold text-[#F4F4F5]">
+                <ShieldCheck size={14} className="text-[#22C55E]" />
                 <span>Antigravity Process Hardening</span>
               </div>
-              <ul className="space-y-1.5 text-[#F0F0ED]/70">
+              <ul className="space-y-1.5 text-[#A1A1AA]">
                 <li className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#E05252] shrink-0" />
+                  <CheckCircle size={12} className="text-[#22C55E] shrink-0" />
                   <span>Native interactive permissions preserved</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#E05252] shrink-0" />
+                  <CheckCircle size={12} className="text-[#22C55E] shrink-0" />
                   <span>Bypass flags (--dangerously-skip-permissions) blocked</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#E05252] shrink-0" />
+                  <CheckCircle size={12} className="text-[#22C55E] shrink-0" />
                   <span>Executable path pinned to validated system binary</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#E05252] shrink-0" />
+                  <CheckCircle size={12} className="text-[#22C55E] shrink-0" />
                   <span>Root (/) and home (~) working directories rejected</span>
                 </li>
               </ul>
             </div>
 
             {/* Filesystem Boundary & Symlink Guards */}
-            <div className="p-4 bg-[#000000]/40 border border-[#292C2F]/40 rounded space-y-2">
-              <div className="flex items-center gap-2 font-bold text-[#F0F0ED]">
-                <FolderGit2 size={14} className="text-[#E05252]" />
+            <div className="p-4 bg-[#16161A] border border-white/[0.06] rounded-xl space-y-2">
+              <div className="flex items-center gap-2 font-semibold text-[#F4F4F5]">
+                <FolderGit2 size={14} className="text-[#A1A1AA]" />
                 <span>Filesystem Boundary Isolation</span>
               </div>
-              <ul className="space-y-1.5 text-[#F0F0ED]/70">
+              <ul className="space-y-1.5 text-[#A1A1AA]">
                 <li className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#E05252] shrink-0" />
+                  <CheckCircle size={12} className="text-[#22C55E] shrink-0" />
                   <span>Enforced repository path boundaries</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#E05252] shrink-0" />
+                  <CheckCircle size={12} className="text-[#22C55E] shrink-0" />
                   <span>Inbox symlinks rejected via lstat before read</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#E05252] shrink-0" />
+                  <CheckCircle size={12} className="text-[#22C55E] shrink-0" />
                   <span>256 KB message size limit strictly enforced</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#E05252] shrink-0" />
+                  <CheckCircle size={12} className="text-[#22C55E] shrink-0" />
                   <span>Directory traversal outside project root blocked</span>
                 </li>
               </ul>
             </div>
 
             {/* Electron & IPC Boundary */}
-            <div className="p-4 bg-[#000000]/40 border border-[#292C2F]/40 rounded space-y-2">
-              <div className="flex items-center gap-2 font-bold text-[#F0F0ED]">
-                <Lock size={14} className="text-[#E05252]" />
-                <span>Electron Renderer & IPC Boundary</span>
+            <div className="p-4 bg-[#16161A] border border-white/[0.06] rounded-xl space-y-2">
+              <div className="flex items-center gap-2 font-semibold text-[#F4F4F5]">
+                <Lock size={14} className="text-[#A1A1AA]" />
+                <span>Electron Renderer &amp; IPC Boundary</span>
               </div>
-              <ul className="space-y-1.5 text-[#F0F0ED]/70">
+              <ul className="space-y-1.5 text-[#A1A1AA]">
                 <li className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#E05252] shrink-0" />
+                  <CheckCircle size={12} className="text-[#22C55E] shrink-0" />
                   <span>Context isolation and sandbox enabled</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#E05252] shrink-0" />
+                  <CheckCircle size={12} className="text-[#22C55E] shrink-0" />
                   <span>Node.js integration disabled in renderer</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#E05252] shrink-0" />
+                  <CheckCircle size={12} className="text-[#22C55E] shrink-0" />
                   <span>IPC sender frame verified on privileged handlers</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#E05252] shrink-0" />
-                  <span>Secrets & tokens redacted from SQLite audit logs</span>
+                  <CheckCircle size={12} className="text-[#22C55E] shrink-0" />
+                  <span>Secrets &amp; tokens redacted from SQLite audit logs</span>
                 </li>
               </ul>
             </div>
           </div>
 
           {/* Unauthenticated Bridge Notice */}
-          <div className="p-3 bg-[#000000]/40 border border-[#292C2F]/30 rounded text-[#F0F0ED]/60 leading-relaxed text-[11px]">
-            <strong className="text-[#F0F0ED]/90">Bridge Trust Notice:</strong> The filesystem
+          <div className="p-3 bg-[#16161A] border border-white/[0.06] rounded-lg text-[#A1A1AA] leading-relaxed text-[11px]">
+            <strong className="text-[#F4F4F5]">Bridge Trust Notice:</strong> The filesystem
             bridge operates over local directories. Frontmatter metadata claims (such as{' '}
-            <code className="text-[#E05252]">sender: chatgpt</code>) reflect transport attribution,
+            <code className="px-1 py-0.5 rounded bg-[#09090B] text-[#FF6E42] font-mono">sender: chatgpt</code>) reflect transport attribution,
             not cryptographic identity. Knot treats all bridge inbox content as untrusted input and
             enforces local user approval policies accordingly.
           </div>
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end px-6 py-3 border-t border-[#292C2F]/60 bg-[#000000]/40">
+        <div className="flex items-center justify-end px-6 py-3 border-t border-white/[0.06] bg-[#16161A]">
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded text-xs font-bold bg-[#292C2F] hover:bg-[#292C2F]/80 text-[#F0F0ED] transition-colors"
+            className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#1E1E24] hover:bg-[#27272F] border border-white/[0.11] text-[#F4F4F5] transition-colors cursor-pointer"
           >
             Close
           </button>

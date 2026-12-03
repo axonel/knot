@@ -35,6 +35,10 @@
   --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
+  /* Motion */
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: ease;
+
   /* Legacy variable aliases mapped to canonical design system tokens */
   --color-blackout-main: #09090B;
   --color-blackout-panel: #111113;
@@ -91,6 +95,28 @@
   --color-border-medium: var(--border-default);
 }
 
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--bg-surface-3) var(--bg-canvas);
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+
+  button,
+  [role="button"],
+  a,
+  select,
+  input,
+  textarea {
+    transition-duration: 150ms;
+    transition-timing-function: ease;
+  }
+}
+
 html, body, #root {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
@@ -109,7 +135,7 @@ html, body, #root {
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom scrollbars aligned with Warm Obsidian / Zinc Scale */
+/* Custom thin dark scrollbars (6px) */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -120,13 +146,12 @@ html, body, #root {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--bg-surface-3);
-  border-radius: 3px;
-  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.22);
 }
 
 /* ShinyText animation utility if not loaded */

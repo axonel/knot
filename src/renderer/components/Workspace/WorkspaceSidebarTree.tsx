@@ -87,6 +87,7 @@ export const WorkspaceSidebarTree: React.FC<WorkspaceSidebarTreeProps> = ({
               type="button"
               onClick={onCollapse}
               title="Collapse Projects Panel"
+              aria-label="Collapse Projects Panel"
               className="p-1 rounded text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors cursor-pointer"
             >
               <ChevronLeft size={14} />

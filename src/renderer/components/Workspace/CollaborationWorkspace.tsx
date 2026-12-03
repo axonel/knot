@@ -1025,7 +1025,7 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
         <div className="flex-1 flex overflow-hidden p-0 gap-0 relative">
           {(isCompact || isFocusMode) && compactDrawer !== 'none' && (
             <div
-              className="absolute inset-0 z-30 bg-black/60 backdrop-blur-xs transition-opacity duration-200"
+              className="absolute inset-0 z-30 bg-[#09090B]/70 backdrop-blur-xs transition-opacity duration-150"
               onClick={() => setCompactDrawer('none')}
             />
           )}
@@ -1169,7 +1169,7 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
 
       {/* New Project Modal */}
       {showNewProjectModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/80 backdrop-blur-xs p-4">
           <form
             onSubmit={handleCreateProject}
             className="w-full max-w-md bg-[#111113] border border-white/[0.11] rounded-xl p-5 space-y-4 shadow-2xl"
@@ -1236,7 +1236,7 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
 
       {/* New Session Modal */}
       {showNewSessionModal && targetProjectForSession && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/80 backdrop-blur-xs p-4">
           <form
             onSubmit={handleCreateSession}
             className="w-full max-w-md bg-[#111113] border border-white/[0.11] rounded-xl p-5 space-y-4 shadow-2xl"

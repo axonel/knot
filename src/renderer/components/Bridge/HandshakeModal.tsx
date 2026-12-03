@@ -100,28 +100,30 @@ export const HandshakeModal: React.FC<HandshakeModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="handshake-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#000000]/80 backdrop-blur-xs select-none"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#09090B]/80 backdrop-blur-xs select-none"
     >
-      <div className="w-full max-w-2xl bg-[#1B1D1F] border border-[#292C2F] rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="w-full max-w-2xl bg-[#111113] border border-white/[0.11] rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-[#292C2F] flex items-center justify-between bg-[#000000]">
+        <div className="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between bg-[#16161A]">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#1B1D1F] border border-[#292C2F] flex items-center justify-center text-[#E05252]">
+            <div className="w-8 h-8 rounded-lg bg-[#1E1E24] border border-white/[0.06] flex items-center justify-center text-[#FF6E42]">
               <Zap size={16} />
             </div>
             <div>
-              <h2 id="handshake-modal-title" className="text-sm font-semibold text-[#F0F0ED]">
+              <h2 id="handshake-modal-title" className="text-sm font-semibold text-[#F4F4F5]">
                 Verify ChatGPT Bridge Connection
               </h2>
-              <p className="text-xs text-[#A5A5A0]">
+              <p className="text-xs text-[#A1A1AA]">
                 End-to-end filesystem handshake test with Desktop Commander MCP
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close Dialog"
-            className="p-1.5 rounded-lg text-[#A5A5A0] hover:text-[#F0F0ED] hover:bg-[#292C2F] transition-colors cursor-pointer"
+            title="Close Dialog"
+            className="p-1.5 rounded-lg text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors cursor-pointer"
           >
             <X size={16} />
           </button>
@@ -239,20 +241,20 @@ export const HandshakeModal: React.FC<HandshakeModalProps> = ({
               </div>
 
               {activeChallenge?.instructions ? (
-                <div className="p-2.5 rounded bg-[#1B1D1F] border border-[#292C2F] font-mono text-[11px] text-[#F0F0ED] max-h-40 overflow-y-auto whitespace-pre-wrap leading-relaxed select-text">
+                <div className="p-2.5 rounded bg-[#09090B] border border-white/[0.06] font-mono text-[11px] text-[#F4F4F5] max-h-40 overflow-y-auto whitespace-pre-wrap leading-relaxed select-text">
                   {activeChallenge.instructions}
                 </div>
               ) : (
-                <div className="p-3 rounded bg-[#1B1D1F] border border-[#292C2F] text-center text-[11px] text-[#A5A5A0] italic">
+                <div className="p-3 rounded bg-[#09090B] border border-white/[0.06] text-center text-[11px] text-[#71717A]">
                   Generate a challenge above to produce the copyable prompt.
                 </div>
               )}
             </div>
 
             {/* Step 3: Instructions & Verification Details */}
-            <div className="p-3 rounded-lg bg-[#000000] border border-[#292C2F] space-y-1.5 text-xs text-[#A5A5A0]">
-              <span className="text-xs font-semibold text-[#F0F0ED] flex items-center gap-2">
-                <span className="w-4.5 h-4.5 rounded-full bg-[#292C2F] text-[#F0F0ED] flex items-center justify-center text-[10px] font-mono">
+            <div className="p-3 rounded-lg bg-[#16161A] border border-white/[0.06] space-y-1.5 text-xs text-[#A1A1AA]">
+              <span className="text-xs font-semibold text-[#F4F4F5] flex items-center gap-2">
+                <span className="w-4.5 h-4.5 rounded-full bg-[#1E1E24] text-[#F4F4F5] flex items-center justify-center text-[10px] font-mono">
                   3
                 </span>
                 Send to ChatGPT with Desktop Commander
@@ -261,7 +263,7 @@ export const HandshakeModal: React.FC<HandshakeModalProps> = ({
                 Paste the prompt into ChatGPT in a session with your Desktop Commander Remote connection enabled. ChatGPT will write the response file directly to Knot&apos;s session inbox.
               </p>
               {activeChallenge && (
-                <div className="pt-1 text-[10px] font-mono space-y-0.5 text-[#A5A5A0]">
+                <div className="pt-1 text-[10px] font-mono space-y-0.5 text-[#71717A]">
                   <div className="truncate">Outbox: {activeChallenge.outboxFilePath}</div>
                   <div className="truncate">Inbox: {activeChallenge.inboxExpectedFilePath}</div>
                 </div>
@@ -271,14 +273,15 @@ export const HandshakeModal: React.FC<HandshakeModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-5 py-3 border-t border-[#292C2F] bg-[#000000] flex items-center justify-between">
-          <div className="text-[10px] text-[#A5A5A0] font-mono flex items-center gap-1.5">
-            <FileCode size={12} className="text-[#A5A5A0]" />
+        <div className="px-5 py-3 border-t border-white/[0.06] bg-[#16161A] flex items-center justify-between">
+          <div className="text-[10px] text-[#71717A] font-mono flex items-center gap-1.5">
+            <FileCode size={12} className="text-[#A1A1AA]" />
             <span>Local filesystem protocol v1</span>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#292C2F] hover:bg-[#292C2F]/80 text-[#F0F0ED] transition-colors cursor-pointer"
+            className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#1E1E24] hover:bg-[#27272F] border border-white/[0.11] text-[#F4F4F5] transition-colors cursor-pointer"
           >
             {handshakeState === 'verified' ? 'Done' : 'Close'}
           </button>

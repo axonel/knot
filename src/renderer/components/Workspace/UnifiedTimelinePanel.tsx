@@ -283,28 +283,28 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
     switch (provenance) {
       case 'chatgpt_reported':
         return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#292C2F]/30 text-[#F0F0ED] border border-[#292C2F]">
-            <Bot size={10} className="text-[#292C2F]" />
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#22C55E]/[0.12] text-[#22C55E] border border-[#22C55E]/25">
+            <Bot size={10} />
             ChatGPT Reported
           </span>
         );
       case 'antigravity_reported':
         return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#E05252]/20 text-[#E05252] border border-[#E05252]/40">
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#FF6E42]/[0.12] text-[#FF6E42] border border-[#FF6E42]/30">
             <Sparkles size={10} />
             Antigravity Reported
           </span>
         );
       case 'git_verified':
         return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#292C2F]/40 text-[#F0F0ED] border border-[#F0F0ED]/20">
-            <FolderGit2 size={10} className="text-[#292C2F]" />
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#1E1E24] text-[#F4F4F5] border border-white/[0.11]">
+            <FolderGit2 size={10} className="text-[#22C55E]" />
             Git Verified
           </span>
         );
       case 'user_recorded':
         return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#1B1D1F] text-[#F0F0ED] border border-[#F0F0ED]/30">
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#16161A] text-[#F4F4F5] border border-white/[0.11]">
             <User size={10} />
             User Action
           </span>
@@ -312,7 +312,7 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
       case 'knot_observed':
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#292C2F]/20 text-[#F0F0ED]/80 border border-[#292C2F]/50">
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#16161A] text-[#A1A1AA] border border-white/[0.06]">
             <Layers size={10} />
             Knot Observed
           </span>
@@ -325,37 +325,37 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
     switch (actor) {
       case 'chatgpt':
         return (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[#292C2F] text-[#F0F0ED]">
+          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#22C55E]/[0.12] text-[#22C55E] border border-[#22C55E]/25">
             ChatGPT
           </span>
         );
       case 'antigravity':
         return (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[#E05252] text-[#F0F0ED]">
+          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#FF6E42]/[0.12] text-[#FF6E42] border border-[#FF6E42]/30">
             Antigravity
           </span>
         );
       case 'knot':
         return (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[#1B1D1F] text-[#F0F0ED] border border-[#292C2F]">
+          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#1E1E24] text-[#F4F4F5] border border-white/[0.11]">
             Knot
           </span>
         );
       case 'git':
         return (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[#1B1D1F] text-[#292C2F] border border-[#292C2F]">
+          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#16161A] text-[#A1A1AA] border border-white/[0.11]">
             Git
           </span>
         );
       case 'user':
         return (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[#F0F0ED]/10 text-[#F0F0ED]">
+          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#1E1E24] text-[#F4F4F5]">
             User
           </span>
         );
       default:
         return (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#1B1D1F] text-[#F0F0ED]/70">
+          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#16161A] text-[#A1A1AA]">
             {actor}
           </span>
         );
@@ -366,15 +366,15 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
   const renderSeverityDot = (severity?: EventSeverity) => {
     switch (severity) {
       case 'error':
-        return <div className="w-2 h-2 rounded-full bg-[#E05252] shrink-0 shadow-[0_0_8px_#E05252]" title="Error" />;
+        return <div className="w-2 h-2 rounded-full bg-[#EF4444] shrink-0" title="Error" />;
       case 'warning':
       case 'warn':
-        return <div className="w-2 h-2 rounded-full bg-[#E05252]/80 shrink-0" title="Warning" />;
+        return <div className="w-2 h-2 rounded-full bg-[#F59E0B] shrink-0" title="Warning" />;
       case 'success':
-        return <div className="w-2 h-2 rounded-full bg-[#292C2F] shrink-0" title="Success" />;
+        return <div className="w-2 h-2 rounded-full bg-[#22C55E] shrink-0" title="Success" />;
       case 'info':
       default:
-        return <div className="w-1.5 h-1.5 rounded-full bg-[#F0F0ED]/30 shrink-0" />;
+        return <div className="w-1.5 h-1.5 rounded-full bg-[#71717A] shrink-0" />;
     }
   };
 
@@ -398,47 +398,50 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-full w-full bg-[#000000] text-[#F0F0ED] overflow-hidden">
+    <div className="flex flex-col h-full w-full bg-[#09090B] text-[#F4F4F5] overflow-hidden">
       {/* Top Header & View Level Selector */}
-      <div className="p-3 bg-[#1B1D1F] border-b border-[#F0F0ED]/10 flex flex-wrap items-center justify-between gap-3 shrink-0">
+      <div className="p-3 bg-[#111113] border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
-            <Clock size={16} className="text-[#E05252]" />
-            <h2 className="text-xs font-bold uppercase tracking-wider font-mono text-[#F0F0ED]">
+            <Clock size={15} className="text-[#FF6E42]" />
+            <h2 className="text-xs font-semibold uppercase tracking-wider font-mono text-[#F4F4F5]">
               Unified Execution Timeline
             </h2>
           </div>
 
           {/* Level Switcher: Project vs Session vs Task */}
-          <div className="flex items-center bg-[#000000] p-0.5 rounded-lg border border-[#F0F0ED]/10">
+          <div className="flex items-center bg-[#16161A] p-0.5 rounded-lg border border-white/[0.06]">
             <button
+              type="button"
               onClick={() => {
                 setViewLevel('project');
                 setSelectedTaskId(null);
               }}
-              className={`px-2.5 py-1 rounded text-xs font-medium transition-all ${
+              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                 viewLevel === 'project'
-                  ? 'bg-[#292C2F] text-[#F0F0ED] font-bold'
-                  : 'text-[#F0F0ED]/60 hover:text-[#F0F0ED]'
+                  ? 'bg-[#1E1E24] text-[#F4F4F5] font-semibold'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
               }`}
             >
               Project
             </button>
             <button
+              type="button"
               onClick={() => {
                 setViewLevel('session');
                 setSelectedTaskId(null);
               }}
               disabled={!session}
-              className={`px-2.5 py-1 rounded text-xs font-medium transition-all ${
+              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                 viewLevel === 'session'
-                  ? 'bg-[#292C2F] text-[#F0F0ED] font-bold'
-                  : 'text-[#F0F0ED]/60 hover:text-[#F0F0ED]'
+                  ? 'bg-[#1E1E24] text-[#F4F4F5] font-semibold'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
               } ${!session ? 'opacity-40 cursor-not-allowed' : ''}`}
             >
               Session
             </button>
             <button
+              type="button"
               onClick={() => {
                 if (sessionTasks.length > 0 && !selectedTaskId) {
                   setSelectedTaskId(sessionTasks[0].id);
@@ -446,10 +449,10 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
                 setViewLevel('task');
               }}
               disabled={sessionTasks.length === 0}
-              className={`px-2.5 py-1 rounded text-xs font-medium transition-all flex items-center gap-1 ${
+              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer ${
                 viewLevel === 'task'
-                  ? 'bg-[#E05252] text-black font-bold'
-                  : 'text-[#F0F0ED]/60 hover:text-[#F0F0ED]'
+                  ? 'bg-[#FF6E42] text-[#09090B] font-semibold'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
               } ${sessionTasks.length === 0 ? 'opacity-40 cursor-not-allowed' : ''}`}
             >
               <span>Task Trace</span>
@@ -458,7 +461,7 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
           </div>
         </div>
 
-        {/* Task Selector (when on task view or when tasks exist) */}
+        {/* Task Selector */}
         <div className="flex items-center gap-2">
           {sessionTasks.length > 0 && (
             <select
@@ -466,7 +469,8 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
               onChange={(e) => {
                 if (e.target.value) handleSelectTask(e.target.value);
               }}
-              className="bg-[#000000] text-xs font-mono border border-[#F0F0ED]/10 rounded px-2.5 py-1 text-[#F0F0ED] focus:outline-none focus:border-[#292C2F] max-w-[200px] truncate"
+              aria-label="Select Task Trace"
+              className="bg-[#16161A] text-xs font-mono border border-white/[0.11] rounded-md px-2.5 py-1 text-[#F4F4F5] focus:outline-none focus:border-[#FF6E42] max-w-[200px] truncate"
             >
               <option value="" disabled>
                 Select Task Trace...
@@ -480,12 +484,14 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
           )}
 
           <button
+            type="button"
             onClick={() => {
               loadTimelineData();
               if (onRefresh) onRefresh();
             }}
             title="Refresh Timeline"
-            className="p-1.5 rounded bg-[#000000] border border-[#F0F0ED]/10 text-[#F0F0ED]/70 hover:text-[#F0F0ED] hover:bg-[#292C2F]/20 transition-all text-xs"
+            aria-label="Refresh Timeline"
+            className="p-1.5 rounded-md bg-[#16161A] border border-white/[0.11] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors text-xs cursor-pointer"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
           </button>
@@ -493,21 +499,24 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="p-2.5 bg-[#1B1D1F]/70 border-b border-[#F0F0ED]/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div className="p-2.5 bg-[#111113]/70 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2 shrink-0">
         {/* Search input */}
         <div className="relative flex-1 min-w-[180px] max-w-xs">
-          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#F0F0ED]/40" />
+          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search events, tools, commits..."
-            className="w-full bg-[#000000] text-xs pl-8 pr-2.5 py-1 rounded border border-[#F0F0ED]/10 text-[#F0F0ED] placeholder:text-[#F0F0ED]/30 focus:outline-none focus:border-[#292C2F]"
+            className="w-full bg-[#16161A] text-xs pl-8 pr-6 py-1 rounded-md border border-white/[0.06] text-[#F4F4F5] placeholder:text-[#71717A] focus:outline-none focus:border-[#FF6E42]"
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-[#F0F0ED]/40 hover:text-[#F0F0ED]"
+              aria-label="Clear search"
+              title="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-[#71717A] hover:text-[#F4F4F5] cursor-pointer"
             >
               <X size={11} />
             </button>
@@ -516,15 +525,16 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
 
         {/* Actor Filter Chips */}
         <div className="flex items-center gap-1 overflow-x-auto py-0.5">
-          <span className="text-[10px] uppercase font-mono text-[#F0F0ED]/40 mr-1">Actor:</span>
+          <span className="text-[10px] uppercase font-mono text-[#71717A] mr-1">Actor:</span>
           {(['all', 'chatgpt', 'antigravity', 'knot', 'user', 'git'] as ActorFilter[]).map((act) => (
             <button
+              type="button"
               key={act}
               onClick={() => setActorFilter(act)}
-              className={`px-2 py-0.5 rounded text-[11px] font-mono transition-all ${
+              className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors cursor-pointer ${
                 actorFilter === act
-                  ? 'bg-[#292C2F] text-[#F0F0ED] font-bold'
-                  : 'bg-[#000000] text-[#F0F0ED]/60 hover:text-[#F0F0ED] border border-[#F0F0ED]/10'
+                  ? 'bg-[#1E1E24] text-[#F4F4F5] font-semibold border border-white/[0.14]'
+                  : 'bg-[#16161A] text-[#A1A1AA] hover:text-[#F4F4F5] border border-white/[0.06]'
               }`}
             >
               {act === 'all' ? 'All' : act.toUpperCase()}
@@ -534,7 +544,7 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
 
         {/* Category Filter Chips */}
         <div className="flex items-center gap-1 overflow-x-auto py-0.5">
-          <span className="text-[10px] uppercase font-mono text-[#F0F0ED]/40 mr-1">Category:</span>
+          <span className="text-[10px] uppercase font-mono text-[#71717A] mr-1">Category:</span>
           {(
             [
               ['all', 'All'],
@@ -548,12 +558,13 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
             ] as [CategoryFilter, string][]
           ).map(([cat, label]) => (
             <button
+              type="button"
               key={cat}
               onClick={() => setCategoryFilter(cat)}
-              className={`px-2 py-0.5 rounded text-[11px] transition-all ${
+              className={`px-2 py-0.5 rounded text-[11px] transition-colors cursor-pointer ${
                 categoryFilter === cat
-                  ? 'bg-[#292C2F] text-[#F0F0ED] font-bold'
-                  : 'bg-[#000000] text-[#F0F0ED]/60 hover:text-[#F0F0ED] border border-[#F0F0ED]/10'
+                  ? 'bg-[#1E1E24] text-[#F4F4F5] font-semibold border border-white/[0.14]'
+                  : 'bg-[#16161A] text-[#A1A1AA] hover:text-[#F4F4F5] border border-white/[0.06]'
               }`}
             >
               {label}
@@ -563,18 +574,19 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
 
         {/* Chronological Sort Toggle */}
         <button
+          type="button"
           onClick={() => setSortOrder((o) => (o === 'ASC' ? 'DESC' : 'ASC'))}
           title={`Order: ${sortOrder === 'ASC' ? 'Oldest first (Chronological)' : 'Newest first'}`}
-          className="px-2 py-1 rounded bg-[#000000] border border-[#F0F0ED]/10 text-xs text-[#F0F0ED]/70 hover:text-[#F0F0ED] font-mono flex items-center gap-1"
+          className="px-2 py-1 rounded-md bg-[#16161A] border border-white/[0.11] text-xs text-[#A1A1AA] hover:text-[#F4F4F5] font-mono flex items-center gap-1 cursor-pointer transition-colors"
         >
           <span>{sortOrder === 'ASC' ? 'ASC ↑' : 'DESC ↓'}</span>
         </button>
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-3">
+      <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
         {error && (
-          <div className="p-3 bg-[#E05252]/10 border border-[#E05252]/40 rounded-lg text-xs text-[#E05252] flex items-center gap-2">
+          <div className="p-3 bg-[#EF4444]/[0.12] border border-[#EF4444]/30 rounded-lg text-xs text-[#EF4444] flex items-center gap-2">
             <AlertCircle size={14} className="shrink-0" />
             <span>{error}</span>
           </div>
@@ -584,10 +596,11 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
         {viewLevel === 'task' && taskTrace ? (
           <div className="space-y-4">
             {/* Top Navigation & Task Header */}
-            <div className="flex items-center justify-between pb-2 border-b border-[#F0F0ED]/10">
+            <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
               <button
+                type="button"
                 onClick={handleBackToTimeline}
-                className="flex items-center gap-1.5 text-xs text-[#F0F0ED]/70 hover:text-[#F0F0ED] font-mono transition-colors"
+                className="flex items-center gap-1.5 text-xs text-[#A1A1AA] hover:text-[#F4F4F5] font-mono transition-colors cursor-pointer"
               >
                 <ArrowLeft size={13} />
                 <span>Back to {session ? 'Session' : 'Project'} Timeline</span>
@@ -596,8 +609,9 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
               <div className="flex items-center gap-2">
                 <Magnet padding={8} disabled={false}>
                   <button
+                    type="button"
                     onClick={() => handleOpenExport('markdown')}
-                    className="px-2.5 py-1 rounded bg-[#1B1D1F] border border-[#292C2F] text-xs text-[#F0F0ED] hover:bg-[#292C2F] transition-colors flex items-center gap-1.5 cursor-pointer"
+                    className="px-2.5 py-1 rounded-md bg-[#16161A] border border-white/[0.11] text-xs text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors flex items-center gap-1.5 cursor-pointer"
                   >
                     <Download size={12} />
                     <span>Export MD</span>
@@ -605,8 +619,9 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
                 </Magnet>
                 <Magnet padding={8} disabled={false}>
                   <button
+                    type="button"
                     onClick={() => handleOpenExport('json')}
-                    className="px-2.5 py-1 rounded bg-[#1B1D1F] border border-[#292C2F] text-xs text-[#F0F0ED] hover:bg-[#292C2F] transition-colors flex items-center gap-1.5 cursor-pointer"
+                    className="px-2.5 py-1 rounded-md bg-[#16161A] border border-white/[0.11] text-xs text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors flex items-center gap-1.5 cursor-pointer"
                   >
                     <Download size={12} />
                     <span>Export JSON</span>
@@ -616,47 +631,49 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
             </div>
 
             {/* Task Summary Banner */}
-            <div className="p-4 bg-[#1B1D1F] rounded-lg border border-[#292C2F] space-y-3 shadow-md">
+            <div className="p-4 bg-[#111113] rounded-xl border border-white/[0.06] space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-bold text-[#F0F0ED] truncate">
+                    <span className="text-sm font-semibold text-[#F4F4F5] truncate">
                       {taskTrace.task.title}
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase border ${
                         taskTrace.summary.status === 'succeeded'
-                          ? 'bg-[#292C2F] text-[#F0F0ED]'
+                          ? 'bg-[#22C55E]/[0.12] text-[#22C55E] border-[#22C55E]/25'
                           : taskTrace.summary.status === 'failed'
-                          ? 'bg-[#E05252] text-black'
-                          : 'bg-[#E05252]/20 text-[#E05252]'
+                          ? 'bg-[#EF4444]/[0.14] text-[#EF4444] border-[#EF4444]/35'
+                          : 'bg-[#F59E0B]/[0.12] text-[#F59E0B] border-[#F59E0B]/30'
                       }`}
                     >
                       {taskTrace.summary.status}
                     </span>
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#000000] text-[#F0F0ED]/60 border border-[#F0F0ED]/10">
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#16161A] text-[#A1A1AA] border border-white/[0.06]">
                       mode: {taskTrace.summary.executionMode}
                     </span>
                   </div>
-                  <div className="text-xs text-[#F0F0ED]/60 font-mono">
-                    Task ID: <span className="text-[#F0F0ED]">{taskTrace.task.id}</span>
+                  <div className="text-xs text-[#71717A] font-mono">
+                    Task ID: <span className="text-[#A1A1AA]">{taskTrace.task.id}</span>
                   </div>
                 </div>
 
                 {/* Quick actions for task */}
                 <div className="flex items-center gap-2">
                   <button
+                    type="button"
                     onClick={() => setShowGitDiffModal(true)}
-                    className="px-3 py-1.5 rounded bg-[#292C2F]/30 border border-[#292C2F] text-xs text-[#F0F0ED] hover:bg-[#292C2F] transition-all flex items-center gap-1.5 font-medium"
+                    className="px-3 py-1.5 rounded-lg bg-[#16161A] border border-white/[0.11] text-xs text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors flex items-center gap-1.5 font-medium cursor-pointer"
                   >
-                    <FolderGit2 size={13} className="text-[#E05252]" />
+                    <FolderGit2 size={13} className="text-[#FF6E42]" />
                     <span>Inspect Git Diff</span>
                   </button>
 
                   {onNavigateToConversation && (
                     <button
+                      type="button"
                       onClick={onNavigateToConversation}
-                      className="px-3 py-1.5 rounded bg-[#000000] border border-[#F0F0ED]/20 text-xs text-[#F0F0ED]/80 hover:text-[#F0F0ED] transition-all flex items-center gap-1.5 font-medium"
+                      className="px-3 py-1.5 rounded-lg bg-[#16161A] border border-white/[0.11] text-xs text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors flex items-center gap-1.5 font-medium cursor-pointer"
                     >
                       <ExternalLink size={12} />
                       <span>Conversation</span>
@@ -666,31 +683,31 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
               </div>
 
               {/* Metrics Grid */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-2 border-t border-[#F0F0ED]/10 text-xs">
-                <div className="p-2 bg-[#000000] rounded border border-[#F0F0ED]/5">
-                  <div className="text-[10px] uppercase font-mono text-[#F0F0ED]/50">Total Duration</div>
-                  <div className="font-mono text-sm font-bold text-[#F0F0ED]">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 pt-3 border-t border-white/[0.06] text-xs tabular-nums">
+                <div className="p-2.5 bg-[#16161A] rounded-lg border border-white/[0.06]">
+                  <div className="text-[10px] uppercase font-mono text-[#71717A]">Total Duration</div>
+                  <div className="font-mono text-sm font-semibold text-[#F4F4F5] mt-0.5">
                     {formatDurationMs(taskTrace.summary.totalDurationMs)}
                   </div>
                 </div>
 
-                <div className="p-2 bg-[#000000] rounded border border-[#F0F0ED]/5">
-                  <div className="text-[10px] uppercase font-mono text-[#F0F0ED]/50">Queue Wait</div>
-                  <div className="font-mono text-sm font-bold text-[#F0F0ED]">
+                <div className="p-2.5 bg-[#16161A] rounded-lg border border-white/[0.06]">
+                  <div className="text-[10px] uppercase font-mono text-[#71717A]">Queue Wait</div>
+                  <div className="font-mono text-sm font-semibold text-[#F4F4F5] mt-0.5">
                     {formatDurationMs(taskTrace.summary.queueDurationMs)}
                   </div>
                 </div>
 
-                <div className="p-2 bg-[#000000] rounded border border-[#F0F0ED]/5">
-                  <div className="text-[10px] uppercase font-mono text-[#F0F0ED]/50">Execution Time</div>
-                  <div className="font-mono text-sm font-bold text-[#E05252]">
+                <div className="p-2.5 bg-[#16161A] rounded-lg border border-white/[0.06]">
+                  <div className="text-[10px] uppercase font-mono text-[#71717A]">Execution Time</div>
+                  <div className="font-mono text-sm font-semibold text-[#FF6E42] mt-0.5">
                     {formatDurationMs(taskTrace.summary.executionDurationMs)}
                   </div>
                 </div>
 
-                <div className="p-2 bg-[#000000] rounded border border-[#F0F0ED]/5">
-                  <div className="text-[10px] uppercase font-mono text-[#F0F0ED]/50">Approver</div>
-                  <div className="font-mono text-xs text-[#F0F0ED] truncate">
+                <div className="p-2.5 bg-[#16161A] rounded-lg border border-white/[0.06]">
+                  <div className="text-[10px] uppercase font-mono text-[#71717A]">Approver</div>
+                  <div className="font-mono text-xs text-[#F4F4F5] truncate mt-1">
                     {taskTrace.summary.isApproved
                       ? taskTrace.summary.approver || 'User Approved'
                       : 'Not Required'}
@@ -700,29 +717,31 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
 
               {/* Verified Commit & Verification Info */}
               {(taskTrace.summary.verifiedCommit || taskTrace.summary.hasChatGptVerification) && (
-                <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-[#F0F0ED]/10 text-xs font-mono">
+                <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-white/[0.06] text-xs font-mono">
                   {taskTrace.summary.verifiedCommit && (
                     <div className="flex items-center gap-1.5">
-                      <GitCommit size={13} className="text-[#292C2F]" />
-                      <span className="text-[#F0F0ED]/60">Verified Commit:</span>
-                      <span className="text-[#F0F0ED] font-bold">
+                      <GitCommit size={13} className="text-[#22C55E]" />
+                      <span className="text-[#A1A1AA]">Verified Commit:</span>
+                      <span className="text-[#F4F4F5] font-semibold">
                         {taskTrace.summary.verifiedCommit.slice(0, 8)}
                       </span>
                       <button
+                        type="button"
                         onClick={() => handleCopyCommit(taskTrace.summary.verifiedCommit!)}
                         title="Copy commit hash"
-                        className="text-[#F0F0ED]/40 hover:text-[#F0F0ED]"
+                        aria-label="Copy commit hash"
+                        className="text-[#71717A] hover:text-[#F4F4F5] cursor-pointer"
                       >
-                        {copiedCommit ? <Check size={11} className="text-[#292C2F]" /> : <Copy size={11} />}
+                        {copiedCommit ? <Check size={11} className="text-[#22C55E]" /> : <Copy size={11} />}
                       </button>
                     </div>
                   )}
 
                   {taskTrace.summary.hasChatGptVerification && (
                     <div className="flex items-center gap-1.5">
-                      <ShieldCheck size={13} className="text-[#E05252]" />
-                      <span className="text-[#E05252] font-semibold">ChatGPT Verified:</span>
-                      <span className="text-[#F0F0ED]/80 truncate max-w-sm">
+                      <ShieldCheck size={13} className="text-[#22C55E]" />
+                      <span className="text-[#22C55E] font-semibold">ChatGPT Verified:</span>
+                      <span className="text-[#A1A1AA] truncate max-w-sm">
                         {taskTrace.summary.chatGptVerificationSummary || 'Verified by ChatGPT'}
                       </span>
                     </div>
@@ -733,7 +752,7 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
 
             {/* 7 Stages Accordion */}
             <div className="space-y-3">
-              <h3 className="text-xs font-mono uppercase tracking-wider text-[#F0F0ED]/60 px-1">
+              <h3 className="text-xs font-mono uppercase tracking-wider text-[#A1A1AA] px-1">
                 7-Stage Execution Lifecycle
               </h3>
 
@@ -746,23 +765,24 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
                 return (
                   <div
                     key={stage.name}
-                    className="bg-[#1B1D1F] rounded-lg border border-[#F0F0ED]/10 overflow-hidden"
+                    className="bg-[#111113] rounded-xl border border-white/[0.06] overflow-hidden"
                   >
                     {/* Stage Header */}
                     <button
+                      type="button"
                       onClick={() => toggleStageExpanded(stage.name)}
-                      className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-[#292C2F]/10 transition-colors"
+                      className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-[#16161A] transition-colors cursor-pointer"
                     >
                       <div className="flex items-center gap-3">
                         <div
                           className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold font-mono ${
                             isSuccess
-                              ? 'bg-[#292C2F] text-[#F0F0ED]'
+                              ? 'bg-[#22C55E]/[0.15] text-[#22C55E] border border-[#22C55E]/30'
                               : isFail
-                              ? 'bg-[#E05252] text-[#000000]'
+                              ? 'bg-[#EF4444]/[0.15] text-[#EF4444] border border-[#EF4444]/35'
                               : isPending
-                              ? 'bg-[#000000] text-[#F0F0ED]/40 border border-[#F0F0ED]/20'
-                              : 'bg-[#E05252]/20 text-[#E05252]'
+                              ? 'bg-[#16161A] text-[#71717A] border border-white/[0.11]'
+                              : 'bg-[#F59E0B]/[0.15] text-[#F59E0B] border border-[#F59E0B]/30'
                           }`}
                         >
                           {idx + 1}
@@ -770,59 +790,59 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
 
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-[#F0F0ED]">{stage.label}</span>
+                            <span className="text-xs font-semibold text-[#F4F4F5]">{stage.label}</span>
                             <span
-                              className={`text-[10px] font-mono px-1.5 py-0.2 rounded uppercase ${
+                              className={`text-[10px] font-mono px-1.5 py-0.5 rounded uppercase ${
                                 isSuccess
-                                  ? 'text-[#F0F0ED] bg-[#292C2F]/40'
+                                  ? 'text-[#22C55E] bg-[#22C55E]/[0.12]'
                                   : isFail
-                                  ? 'text-[#E05252] bg-[#E05252]/20'
-                                  : 'text-[#F0F0ED]/40 bg-[#000000]'
+                                  ? 'text-[#EF4444] bg-[#EF4444]/[0.12]'
+                                  : 'text-[#71717A] bg-[#16161A]'
                               }`}
                             >
                               {stage.status}
                             </span>
                           </div>
-                          <div className="text-[11px] text-[#F0F0ED]/50">{stage.description}</div>
+                          <div className="text-[11px] text-[#71717A]">{stage.description}</div>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-3">
-                        <span className="text-[11px] font-mono text-[#F0F0ED]/40">
+                        <span className="text-[11px] font-mono text-[#71717A] tabular-nums">
                           {stage.events.length} {stage.events.length === 1 ? 'event' : 'events'}
                         </span>
                         {isExpanded ? (
-                          <ChevronDown size={14} className="text-[#F0F0ED]/50" />
+                          <ChevronDown size={14} className="text-[#A1A1AA]" />
                         ) : (
-                          <ChevronRight size={14} className="text-[#F0F0ED]/50" />
+                          <ChevronRight size={14} className="text-[#A1A1AA]" />
                         )}
                       </div>
                     </button>
 
                     {/* Stage Events Body */}
                     {isExpanded && (
-                      <div className="p-3 bg-[#000000]/50 border-t border-[#F0F0ED]/10 space-y-2">
+                      <div className="p-3 bg-[#09090B]/60 border-t border-white/[0.06] space-y-2">
                         {stage.events.length === 0 ? (
-                          <div className="text-center py-3 text-xs text-[#F0F0ED]/40 font-mono italic">
+                          <div className="text-center py-3 text-xs text-[#71717A] font-mono">
                             No events recorded for this stage yet.
                           </div>
                         ) : (
                           stage.events.map((ev) => (
                             <div
                               key={ev.id}
-                              className="p-2.5 rounded bg-[#1B1D1F]/60 border border-[#F0F0ED]/5 hover:border-[#292C2F]/50 transition-colors space-y-1.5"
+                              className="p-2.5 rounded-lg bg-[#16161A] border border-white/[0.06] hover:border-white/[0.14] transition-colors space-y-1.5"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex items-center gap-2">
                                   {renderSeverityDot(ev.severity)}
-                                  <span className="text-xs font-semibold text-[#F0F0ED]">
+                                  <span className="text-xs font-semibold text-[#F4F4F5]">
                                     {ev.title || ev.eventType}
                                   </span>
                                 </div>
                                 <div className="flex items-center gap-2 font-mono text-[11px]">
                                   {renderActorBadge(ev.actor)}
                                   {renderProvenanceBadge(ev.provenance)}
-                                  <span className="text-[#F0F0ED]/40">{formatTimestamp(ev.timestamp)}</span>
+                                  <span className="text-[#71717A] tabular-nums">{formatTimestamp(ev.timestamp)}</span>
                                 </div>
                               </div>
 
@@ -830,8 +850,9 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
                               {ev.data && Object.keys(ev.data).length > 0 && (
                                 <div>
                                   <button
+                                    type="button"
                                     onClick={() => toggleEventExpanded(ev.id)}
-                                    className="text-[10px] font-mono text-[#292C2F] hover:text-[#F0F0ED] flex items-center gap-1 mt-1"
+                                    className="text-[10px] font-mono text-[#A1A1AA] hover:text-[#F4F4F5] flex items-center gap-1 mt-1 cursor-pointer"
                                   >
                                     {expandedEventIds.has(ev.id) ? (
                                       <>
@@ -845,7 +866,7 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
                                   </button>
 
                                   {expandedEventIds.has(ev.id) && (
-                                    <pre className="mt-1.5 p-2 bg-[#000000] rounded border border-[#F0F0ED]/10 text-[10px] font-mono text-[#F0F0ED]/80 overflow-x-auto max-h-48">
+                                    <pre className="mt-1.5 p-2 bg-[#09090B] rounded border border-white/[0.06] text-[10px] font-mono text-[#A1A1AA] overflow-x-auto max-h-48">
                                       {JSON.stringify(ev.data, null, 2)}
                                     </pre>
                                   )}
@@ -864,7 +885,7 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
         ) : (
           /* LEVEL 1 & 2: PROJECT AND SESSION TIMELINE VIEW */
           <div className="space-y-2">
-            <div className="flex items-center justify-between pb-1 text-xs text-[#F0F0ED]/60 font-mono">
+            <div className="flex items-center justify-between pb-1 text-xs text-[#A1A1AA] font-mono tabular-nums">
               <span>
                 Showing <CountUp to={filteredEvents.length} /> of <CountUp to={events.length} /> events
               </span>
@@ -872,12 +893,12 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
             </div>
 
             {filteredEvents.length === 0 ? (
-              <div className="text-center py-12 bg-[#1B1D1F] rounded-lg border border-[#F0F0ED]/10 space-y-2">
-                <Clock size={28} className="mx-auto text-[#F0F0ED]/20" />
-                <div className="text-xs font-mono text-[#F0F0ED]/60">No events match the selected criteria.</div>
+              <div className="text-center py-12 bg-[#111113] rounded-xl border border-dashed border-white/[0.11] space-y-2">
+                <Clock size={24} className="mx-auto text-[#71717A]" />
+                <div className="text-xs text-[#A1A1AA]">No events match the selected criteria.</div>
               </div>
             ) : (
-              <div className="relative pl-6 space-y-3 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-[#292C2F]/40">
+              <div className="relative pl-6 space-y-3 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-px before:bg-white/[0.11]">
                 {filteredEvents.map((ev) => {
                   const isExpanded = expandedEventIds.has(ev.id);
                   const isError = ev.severity === 'error' || ev.eventType.includes('failed');
@@ -885,13 +906,13 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
                   return (
                     <SpotlightCard
                       key={ev.id}
-                      spotlightColor="rgba(224, 82, 82, 0.08)"
-                      className="relative bg-[#1B1D1F] p-3 rounded-lg border border-[#292C2F] hover:border-[#E05252]/40 transition-colors space-y-2"
+                      spotlightColor="rgba(255, 110, 66, 0.06)"
+                      className="relative bg-[#111113] p-3.5 rounded-xl border border-white/[0.06] hover:border-white/[0.14] transition-colors space-y-2"
                     >
                       {/* Timeline Dot on the line */}
                       <div
-                        className={`absolute -left-[23px] top-4 w-3 h-3 rounded-full border-2 border-[#000000] ${
-                          isError ? 'bg-[#E05252]' : 'bg-[#292C2F]'
+                        className={`absolute -left-[22px] top-4 w-2.5 h-2.5 rounded-full border-2 border-[#09090B] ${
+                          isError ? 'bg-[#EF4444]' : 'bg-[#71717A]'
                         }`}
                       />
 
@@ -899,7 +920,7 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           {renderSeverityDot(ev.severity)}
-                          <span className="text-xs font-bold text-[#F0F0ED] truncate">
+                          <span className="text-xs font-semibold text-[#F4F4F5] truncate">
                             {ev.title || ev.eventType}
                           </span>
                         </div>
@@ -907,7 +928,7 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {renderActorBadge(ev.actor)}
                           {renderProvenanceBadge(ev.provenance)}
-                          <span className="text-[11px] font-mono text-[#F0F0ED]/40">
+                          <span className="text-[11px] font-mono text-[#71717A] tabular-nums">
                             {formatTimestamp(ev.timestamp)}
                           </span>
                         </div>
@@ -917,8 +938,9 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
                       <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
                         {ev.taskId && (
                           <button
+                            type="button"
                             onClick={() => handleSelectTask(ev.taskId!)}
-                            className="inline-flex items-center gap-1 text-[11px] font-mono text-[#E05252] hover:underline"
+                            className="inline-flex items-center gap-1 text-[11px] font-mono text-[#FF6E42] hover:underline cursor-pointer"
                           >
                             <Sparkles size={11} />
                             <span>View Task Trace ({ev.taskId.slice(0, 6)})</span>
@@ -927,8 +949,9 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
 
                         {ev.data && typeof ev.data.contextId === 'string' && onNavigateToContext && (
                           <button
+                            type="button"
                             onClick={onNavigateToContext}
-                            className="inline-flex items-center gap-1 text-[11px] font-mono text-[#292C2F] hover:underline"
+                            className="inline-flex items-center gap-1 text-[11px] font-mono text-[#A1A1AA] hover:text-[#F4F4F5] hover:underline cursor-pointer"
                           >
                             <ExternalLink size={11} />
                             <span>View in Context Vault</span>
@@ -940,8 +963,9 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
                       {ev.data && Object.keys(ev.data).length > 0 && (
                         <div>
                           <button
+                            type="button"
                             onClick={() => toggleEventExpanded(ev.id)}
-                            className="text-[10px] font-mono text-[#292C2F] hover:text-[#F0F0ED] flex items-center gap-1"
+                            className="text-[10px] font-mono text-[#A1A1AA] hover:text-[#F4F4F5] flex items-center gap-1 cursor-pointer"
                           >
                             {isExpanded ? (
                               <>
@@ -955,7 +979,7 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
                           </button>
 
                           {isExpanded && (
-                            <pre className="mt-1.5 p-2 bg-[#000000] rounded border border-[#F0F0ED]/10 text-[10px] font-mono text-[#F0F0ED]/80 overflow-x-auto max-h-48">
+                            <pre className="mt-1.5 p-2 bg-[#09090B] rounded border border-white/[0.06] text-[10px] font-mono text-[#A1A1AA] overflow-x-auto max-h-48">
                               {JSON.stringify(ev.data, null, 2)}
                             </pre>
                           )}
@@ -972,41 +996,46 @@ export const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
 
       {/* Export Trace Modal */}
       {showExportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="bg-[#1B1D1F] border border-[#292C2F] rounded-xl max-w-2xl w-full flex flex-col max-h-[85vh] shadow-2xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#F0F0ED]/10 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/80 backdrop-blur-xs p-4">
+          <div className="bg-[#111113] border border-white/[0.11] rounded-xl max-w-2xl w-full flex flex-col max-h-[85vh] shadow-2xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-white/[0.06] bg-[#16161A] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Download size={16} className="text-[#E05252]" />
-                <h3 className="text-sm font-bold font-mono text-[#F0F0ED]">
+                <Download size={15} className="text-[#FF6E42]" />
+                <h3 className="text-sm font-semibold font-mono text-[#F4F4F5]">
                   Export Task Trace ({exportFormat.toUpperCase()})
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setShowExportModal(false)}
-                className="text-[#F0F0ED]/60 hover:text-[#F0F0ED]"
+                aria-label="Close export modal"
+                title="Close export modal"
+                className="text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
 
             <div className="p-4 flex-1 overflow-y-auto">
-              <pre className="p-3 bg-[#000000] rounded-lg border border-[#F0F0ED]/10 text-xs font-mono text-[#F0F0ED]/90 overflow-x-auto max-h-[50vh] whitespace-pre-wrap">
+              <pre className="p-3 bg-[#09090B] rounded-lg border border-white/[0.06] text-xs font-mono text-[#F4F4F5] overflow-x-auto max-h-[50vh] whitespace-pre-wrap">
                 {exportContent}
               </pre>
             </div>
 
-            <div className="px-4 py-3 border-t border-[#F0F0ED]/10 flex items-center justify-end gap-2 bg-[#000000]">
+            <div className="px-4 py-3 border-t border-white/[0.06] flex items-center justify-end gap-2 bg-[#16161A]">
               <button
+                type="button"
                 onClick={handleCopyExport}
-                className="px-3 py-1.5 rounded bg-[#1B1D1F] border border-[#292C2F] text-xs font-medium text-[#F0F0ED] hover:bg-[#292C2F] transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-lg bg-[#1E1E24] border border-white/[0.11] text-xs font-medium text-[#F4F4F5] hover:bg-[#27272F] transition-colors flex items-center gap-1.5 cursor-pointer"
               >
-                {isExportCopied ? <Check size={12} className="text-[#292C2F]" /> : <Copy size={12} />}
+                {isExportCopied ? <Check size={12} className="text-[#22C55E]" /> : <Copy size={12} />}
                 <span>{isExportCopied ? 'Copied!' : 'Copy to Clipboard'}</span>
               </button>
 
               <button
+                type="button"
                 onClick={handleDownloadExport}
-                className="px-3 py-1.5 rounded bg-[#292C2F] text-xs font-bold text-[#F0F0ED] hover:bg-[#292C2F]/80 transition-colors flex items-center gap-1.5"
+                className="px-3.5 py-1.5 rounded-lg bg-[#FF6E42] text-xs font-semibold text-[#09090B] hover:bg-[#ff825c] transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <Download size={12} />
                 <span>Download File</span>

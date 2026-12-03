@@ -45,37 +45,38 @@ export const DirectoryAccessDiagnostic: React.FC<DirectoryAccessDiagnosticProps>
   const unreadResults = bridgeStatus?.unreadResultsCount ?? 0;
 
   return (
-    <div className="p-3.5 rounded-xl border border-[#F0F0ED]/10 bg-[#1B1D1F]/70 space-y-3">
+    <div className="p-3.5 rounded-xl border border-white/[0.06] bg-[#111113] space-y-3">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <ShieldCheck size={16} className="text-[#292C2F]" />
-          <h3 className="text-xs font-bold text-[#F0F0ED]">Desktop Commander Access Diagnostic</h3>
+          <ShieldCheck size={15} className="text-[#A1A1AA]" />
+          <h3 className="text-xs font-semibold text-[#F4F4F5]">Desktop Commander Access Diagnostic</h3>
         </div>
         <button
+          type="button"
           onClick={handleCopy}
-          className="px-2 py-1 rounded bg-[#000000] border border-[#F0F0ED]/10 text-[#F0F0ED]/80 hover:text-[#F0F0ED] hover:bg-[#292C2F]/20 transition-all text-[11px] font-mono flex items-center gap-1"
+          className="px-2.5 py-1 rounded-md bg-[#16161A] border border-white/[0.11] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors text-[11px] font-mono flex items-center gap-1 cursor-pointer"
         >
-          {copied ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+          {copied ? <Check size={12} className="text-[#22C55E]" /> : <Copy size={12} />}
           <span>{copied ? 'Copied' : 'Copy allowedDirectories'}</span>
         </button>
       </div>
 
       {/* Directory & Watcher Status Indicators */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
         {/* Bridge Directory Status */}
-        <div className="p-2.5 rounded-lg bg-[#000000] border border-[#F0F0ED]/10 flex items-start gap-2">
-          <HardDrive size={14} className="text-[#292C2F] mt-0.5 shrink-0" />
+        <div className="p-2.5 rounded-lg bg-[#16161A] border border-white/[0.06] flex items-start gap-2">
+          <HardDrive size={14} className="text-[#A1A1AA] mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-[#F0F0ED] text-[11px]">Bridge Directory</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-[#F4F4F5] text-[11px]">Bridge Directory</span>
               <span
-                className={`text-[9px] font-mono px-1.5 py-0.2 rounded font-semibold ${
+                className={`text-[10px] font-mono px-1.5 py-0.5 rounded border font-semibold ${
                   bridgeAccessOk
-                    ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-800'
+                    ? 'bg-[#22C55E]/[0.12] text-[#22C55E] border-[#22C55E]/25'
                     : !bridgeExists
-                    ? 'bg-amber-950/80 text-amber-400 border border-amber-800'
-                    : 'bg-rose-950/80 text-rose-400 border border-rose-800'
+                    ? 'bg-[#F59E0B]/[0.12] text-[#F59E0B] border-[#F59E0B]/25'
+                    : 'bg-[#EF4444]/[0.12] text-[#EF4444] border-[#EF4444]/30'
                 }`}
               >
                 {bridgeAccessOk
@@ -87,51 +88,51 @@ export const DirectoryAccessDiagnostic: React.FC<DirectoryAccessDiagnosticProps>
                   : 'Permission Error'}
               </span>
             </div>
-            <div className="text-[10px] text-[#F0F0ED]/40 font-mono truncate mt-0.5" title={bridgeRoot}>
+            <div className="text-[10px] text-[#71717A] font-mono truncate mt-0.5" title={bridgeRoot}>
               {bridgeRoot || 'Not initialized'}
             </div>
           </div>
         </div>
 
         {/* Project Repository Status */}
-        <div className="p-2.5 rounded-lg bg-[#000000] border border-[#F0F0ED]/10 flex items-start gap-2">
-          <FolderGit2 size={14} className="text-[#E05252] mt-0.5 shrink-0" />
+        <div className="p-2.5 rounded-lg bg-[#16161A] border border-white/[0.06] flex items-start gap-2">
+          <FolderGit2 size={14} className="text-[#A1A1AA] mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-[#F0F0ED] text-[11px]">Project Repository</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-[#F4F4F5] text-[11px]">Project Repository</span>
               <span
-                className={`text-[9px] font-mono px-1.5 py-0.2 rounded font-semibold ${
+                className={`text-[10px] font-mono px-1.5 py-0.5 rounded border font-semibold ${
                   repoConfigured
-                    ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-800'
-                    : 'bg-rose-950/80 text-rose-400 border border-rose-800'
+                    ? 'bg-[#22C55E]/[0.12] text-[#22C55E] border-[#22C55E]/25'
+                    : 'bg-[#EF4444]/[0.12] text-[#EF4444] border-[#EF4444]/30'
                 }`}
               >
                 {repoConfigured ? 'Configured' : 'Missing Path'}
               </span>
             </div>
-            <div className="text-[10px] text-[#F0F0ED]/40 font-mono truncate mt-0.5" title={repoPath}>
+            <div className="text-[10px] text-[#71717A] font-mono truncate mt-0.5" title={repoPath}>
               {repoPath || 'No repository path set in project'}
             </div>
           </div>
         </div>
 
         {/* Inbox Watcher & Multi-Session Status */}
-        <div className="p-2.5 rounded-lg bg-[#000000] border border-[#F0F0ED]/10 flex items-start gap-2">
-          <Radio size={14} className={`mt-0.5 shrink-0 ${watcherActive ? 'text-emerald-400' : 'text-amber-400'}`} />
+        <div className="p-2.5 rounded-lg bg-[#16161A] border border-white/[0.06] flex items-start gap-2">
+          <Radio size={14} className={`mt-0.5 shrink-0 ${watcherActive ? 'text-[#22C55E]' : 'text-[#F59E0B]'}`} />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-[#F0F0ED] text-[11px]">Inbox Watcher</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-[#F4F4F5] text-[11px]">Inbox Watcher</span>
               <span
-                className={`text-[9px] font-mono px-1.5 py-0.2 rounded font-semibold ${
+                className={`text-[10px] font-mono px-1.5 py-0.5 rounded border font-semibold tabular-nums ${
                   watcherActive
-                    ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-800'
-                    : 'bg-amber-950/80 text-amber-400 border border-amber-800'
+                    ? 'bg-[#22C55E]/[0.12] text-[#22C55E] border-[#22C55E]/25'
+                    : 'bg-[#F59E0B]/[0.12] text-[#F59E0B] border-[#F59E0B]/25'
                 }`}
               >
                 {watcherActive ? `${watchedSessionsCount} Sessions Active` : 'Inactive'}
               </span>
             </div>
-            <div className="text-[10px] text-[#F0F0ED]/40 font-mono truncate mt-0.5">
+            <div className="text-[10px] text-[#71717A] font-mono truncate mt-0.5 tabular-nums">
               {unreadResults > 0 ? `${unreadResults} results in outbox` : 'Outbox clear'}
             </div>
           </div>
@@ -140,24 +141,28 @@ export const DirectoryAccessDiagnostic: React.FC<DirectoryAccessDiagnosticProps>
 
       {/* Execution Telemetry Summary */}
       {(bridgeStatus?.latestDispatchedTask || bridgeStatus?.latestPublishedResult) && (
-        <div className="flex flex-wrap items-center gap-3 p-2 rounded-lg bg-[#000000]/80 border border-[#F0F0ED]/5 text-[10px] font-mono text-[#F0F0ED]/70">
+        <div className="flex flex-wrap items-center gap-3 p-2 rounded-lg bg-[#16161A] border border-white/[0.06] text-[10px] font-mono text-[#A1A1AA]">
           {bridgeStatus.latestDispatchedTask && (
             <div className="flex items-center gap-1.5 truncate">
-              <Activity size={12} className="text-[#E05252] shrink-0" />
-              <span>Latest Dispatched: <strong className="text-[#F0F0ED]">{bridgeStatus.latestDispatchedTask.title}</strong></span>
+              <Activity size={12} className="text-[#FF6E42] shrink-0" />
+              <span>
+                Latest Dispatched: <strong className="text-[#F4F4F5]">{bridgeStatus.latestDispatchedTask.title}</strong>
+              </span>
             </div>
           )}
           {bridgeStatus.latestPublishedResult && (
             <div className="flex items-center gap-1.5 truncate ml-auto">
-              <CheckCircle2 size={12} className="text-emerald-400 shrink-0" />
-              <span>Latest Result: <strong className="text-[#F0F0ED]">{bridgeStatus.latestPublishedResult.taskId.slice(0, 8)}</strong></span>
+              <CheckCircle2 size={12} className="text-[#22C55E] shrink-0" />
+              <span>
+                Latest Result: <strong className="text-[#F4F4F5]">{bridgeStatus.latestPublishedResult.taskId.slice(0, 8)}</strong>
+              </span>
             </div>
           )}
         </div>
       )}
 
       {!repoConfigured && (
-        <div className="flex items-center gap-2 p-2 rounded bg-amber-950/30 border border-amber-800/50 text-[11px] text-amber-300">
+        <div className="flex items-center gap-2 p-2.5 rounded-lg bg-[#F59E0B]/[0.10] border border-[#F59E0B]/25 text-[11px] text-[#F59E0B]">
           <AlertCircle size={14} className="shrink-0" />
           <span>Configure a repository path in Project Settings so ChatGPT and Antigravity can inspect and modify code.</span>
         </div>

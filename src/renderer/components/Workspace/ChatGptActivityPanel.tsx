@@ -145,6 +145,7 @@ export const ChatGptActivityPanel: React.FC<ChatGptActivityPanelProps> = ({ sess
           onClick={loadActivities}
           disabled={loading}
           title="Reload activities"
+          aria-label="Reload activities"
           className="p-1.5 rounded-md bg-[#16161A] border border-white/[0.06] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors text-xs cursor-pointer shrink-0"
         >
           <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />

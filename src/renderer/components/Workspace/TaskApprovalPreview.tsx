@@ -12,6 +12,7 @@ import {
   ListChecks,
 } from 'lucide-react';
 import type { Task } from '../../../shared/types.js';
+import { StatusBadge } from '../ui/StatusBadge.js';
 
 interface TaskApprovalPreviewProps {
   task: Task;
@@ -45,8 +46,10 @@ function extractDeclaredCommands(task: Task): string[] | null {
     while ((match = codeBlockRegex.exec(task.description)) !== null) {
       const block = match[1]?.trim();
       if (block) {
-        // Add non-empty lines
-        const lines = block.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+        const lines = block
+          .split('\n')
+          .map((l) => l.trim())
+          .filter((l) => l && !l.startsWith('#'));
         if (lines.length > 0) {
           commands.push(...lines);
         }
@@ -102,29 +105,66 @@ export const TaskApprovalPreview: React.FC<TaskApprovalPreviewProps> = ({
   const proposedCommands = extractDeclaredCommands(task);
   const affectedFiles = extractDeclaredFiles(task);
 
-  // Risk & Policy evaluation
-  const policyCategory =
+  const rawCategory =
     (task.payload?.policyCategory as string) ||
     (task.payload?.riskLevel as string) ||
     (task.payload?.riskCategory as string) ||
-    (task.status === 'awaiting_approval' ? 'approval_required' : 'standard');
+    (task.status === 'awaiting_approval' ? 'approval_required' : 'safe');
 
   const policyReason =
     (task.payload?.policyReason as string) ||
     (task.payload?.reason as string) ||
     null;
 
-  const executionMode = task.executionMode || (task.payload?.executionMode as string) || 'direct';
+  const executionMode =
+    task.executionMode || (task.payload?.executionMode as string) || 'direct';
 
+  const normalizedCategory = rawCategory.toLowerCase();
   const isSensitive =
-    policyCategory.toLowerCase() === 'sensitive' ||
+    normalizedCategory === 'sensitive' ||
+    normalizedCategory === 'high' ||
+    normalizedCategory === 'destructive' ||
     task.priority === 'urgent' ||
     Boolean(policyReason);
+
+  const isApprovalRequired =
+    normalizedCategory === 'approval_required' && !isSensitive;
+
+  const renderPolicyBadge = () => {
+    if (isSensitive) {
+      return (
+        <StatusBadge
+          status="warning"
+          label={rawCategory.toUpperCase()}
+          size="sm"
+          data-testid="approval-policy-badge"
+        />
+      );
+    }
+    if (isApprovalRequired) {
+      return (
+        <StatusBadge
+          status="warning"
+          label="APPROVAL REQUIRED"
+          size="sm"
+          data-testid="approval-policy-badge"
+        />
+      );
+    }
+    return (
+      <StatusBadge
+        status="safe"
+        label={normalizedCategory === 'standard' ? 'SAFE' : rawCategory.toUpperCase()}
+        size="sm"
+        data-testid="approval-policy-badge"
+      />
+    );
+  };
 
   return (
     <div
       data-testid={`approval-preview-${task.id}`}
-      className="rounded-lg border border-[#292C2F] bg-[#000000] overflow-hidden text-xs my-1.5 shadow-sm"
+      className="rounded-lg border border-white/[0.06] bg-[#16161A] overflow-hidden text-xs my-1.5"
     >
       {/* Header Toggle */}
       <button
@@ -132,28 +172,20 @@ export const TaskApprovalPreview: React.FC<TaskApprovalPreviewProps> = ({
         onClick={() => setIsExpanded((prev) => !prev)}
         aria-expanded={isExpanded}
         data-testid={`approval-preview-toggle-${task.id}`}
-        className="w-full px-3 py-2 flex items-center justify-between bg-[#1B1D1F] hover:bg-[#292C2F] text-[#F0F0ED] transition-all cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05252]"
+        className="w-full px-3 py-2 flex items-center justify-between gap-2 bg-[#16161A] hover:bg-[#1E1E24] text-[#F4F4F5] transition-colors cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42]"
       >
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-wrap">
           <ShieldAlert
-            size={14}
-            className={isSensitive ? 'text-[#E05252] shrink-0' : 'text-[#A5A5A0] shrink-0'}
+            size={13}
+            className={isSensitive ? 'text-[#F59E0B] shrink-0' : 'text-[#22C55E] shrink-0'}
           />
-          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#F0F0ED]">
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#F4F4F5] truncate">
             Pre-Execution Proposal Preview
           </span>
-          <span
-            className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold uppercase ${
-              isSensitive
-                ? 'bg-[#292C2F] text-[#E05252] border border-[#E05252]/40'
-                : 'bg-[#292C2F] text-[#A5A5A0] border border-[#292C2F]'
-            }`}
-          >
-            {policyCategory}
-          </span>
+          {renderPolicyBadge()}
         </div>
 
-        <div className="flex items-center gap-1.5 text-[#A5A5A0] shrink-0 text-[11px] font-mono">
+        <div className="flex items-center gap-1 text-[#A1A1AA] shrink-0 text-[11px] font-mono">
           <span>{isExpanded ? 'Hide' : 'Inspect'}</span>
           {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </div>
@@ -161,18 +193,18 @@ export const TaskApprovalPreview: React.FC<TaskApprovalPreviewProps> = ({
 
       {/* Expandable Preview Details */}
       {isExpanded && (
-        <div className="p-3 space-y-3 border-t border-[#292C2F] bg-[#000000]">
+        <div className="p-3 space-y-3 border-t border-white/[0.06] bg-[#111113]">
           {/* Explicit Unexecuted Proposal Disclaimer */}
           <div
             data-testid="preview-proposal-disclaimer"
-            className="flex items-start gap-2 p-2.5 rounded bg-[#1B1D1F] border border-[#E05252]/40 text-[11px] text-[#F0F0ED]"
+            className="flex items-start gap-2 p-2.5 rounded-md bg-[#F59E0B]/[0.08] border border-[#F59E0B]/20 text-[11px] text-[#F4F4F5]"
           >
-            <Info size={13} className="shrink-0 mt-0.5 text-[#E05252]" />
+            <Info size={13} className="shrink-0 mt-0.5 text-[#F59E0B]" />
             <div className="space-y-0.5">
-              <span className="font-bold font-mono tracking-wide uppercase text-[#E05252] block text-[10px]">
+              <span className="font-semibold font-mono tracking-wide uppercase text-[#F59E0B] block text-[10px]">
                 Planned Proposal &bull; Unexecuted
               </span>
-              <p className="text-[#A5A5A0] leading-relaxed">
+              <p className="text-[#A1A1AA] leading-relaxed">
                 The operations below represent planned instructions that have not yet been executed.
                 Verify all parameters before authorizing execution.
               </p>
@@ -181,49 +213,56 @@ export const TaskApprovalPreview: React.FC<TaskApprovalPreviewProps> = ({
 
           {/* Policy Reason (if evaluated) */}
           {policyReason && (
-            <div className="p-2 rounded bg-[#1B1D1F] border border-[#E05252]/30 text-[11px] space-y-1">
-              <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase font-bold text-[#E05252]">
+            <div className="p-2.5 rounded-md bg-[#16161A] border border-[#F59E0B]/25 text-[11px] space-y-1">
+              <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase font-semibold text-[#F59E0B]">
                 <AlertTriangle size={12} />
                 <span>Approval Policy Trigger:</span>
               </div>
-              <p className="text-[#F0F0ED] font-mono text-[11px] pl-4">{policyReason}</p>
+              <p className="text-[#F4F4F5] font-mono text-[11px] pl-4">{policyReason}</p>
             </div>
           )}
 
           {/* Execution Mode & Priority */}
-          <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-[#A5A5A0] p-2 rounded bg-[#1B1D1F] border border-[#292C2F]">
+          <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-[#A1A1AA] p-2 rounded-md bg-[#16161A] border border-white/[0.06]">
             <div className="flex items-center gap-1.5">
-              <Workflow size={12} className="text-[#E05252]" />
-              <span>Mode: <strong className="text-[#F0F0ED]">{executionMode}</strong></span>
+              <Workflow size={12} className="text-[#A1A1AA]" />
+              <span>
+                Mode: <strong className="text-[#F4F4F5]">{executionMode}</strong>
+              </span>
             </div>
             <div className="flex items-center gap-1.5">
-              <CheckCircle2 size={12} className="text-[#E05252]" />
-              <span>Priority: <strong className="text-[#F0F0ED]">{task.priority || 'normal'}</strong></span>
+              <CheckCircle2 size={12} className="text-[#A1A1AA]" />
+              <span>
+                Priority: <strong className="text-[#F4F4F5]">{task.priority || 'normal'}</strong>
+              </span>
             </div>
           </div>
 
           {/* Proposed Commands */}
           <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold text-[#A5A5A0] uppercase tracking-wide">
-              <Terminal size={12} className="text-[#E05252]" />
+            <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold text-[#A1A1AA] uppercase tracking-wide">
+              <Terminal size={12} className="text-[#A1A1AA]" />
               <span>Proposed Shell Commands:</span>
             </div>
             {proposedCommands && proposedCommands.length > 0 ? (
               <div
                 data-testid="preview-proposed-commands"
-                className="p-2.5 rounded bg-[#1B1D1F] border border-[#292C2F] space-y-1 overflow-x-auto"
+                className="p-2.5 rounded-md bg-[#09090B] border border-white/[0.06] space-y-1 overflow-x-auto"
               >
                 {proposedCommands.map((cmd, idx) => (
-                  <div key={idx} className="font-mono text-[11px] text-[#F0F0ED] flex items-start gap-2">
-                    <span className="text-[#E05252] select-none font-bold">$</span>
-                    <code className="text-[#F0F0ED]/90 whitespace-pre">{cmd}</code>
+                  <div
+                    key={idx}
+                    className="font-mono text-[11px] text-[#F4F4F5] flex items-start gap-2"
+                  >
+                    <span className="text-[#FF6E42] select-none font-semibold">$</span>
+                    <code className="text-[#F4F4F5] whitespace-pre">{cmd}</code>
                   </div>
                 ))}
               </div>
             ) : (
               <div
                 data-testid="preview-no-commands"
-                className="p-2 rounded bg-[#1B1D1F] border border-[#292C2F] text-[11px] font-mono text-[#A5A5A0] italic"
+                className="p-2 rounded-md bg-[#16161A] border border-white/[0.06] text-[11px] font-mono text-[#71717A] italic"
               >
                 No specific shell commands declared in task payload
               </div>
@@ -232,18 +271,18 @@ export const TaskApprovalPreview: React.FC<TaskApprovalPreviewProps> = ({
 
           {/* Affected File Paths */}
           <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold text-[#A5A5A0] uppercase tracking-wide">
-              <FileCode size={12} className="text-[#E05252]" />
+            <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold text-[#A1A1AA] uppercase tracking-wide">
+              <FileCode size={12} className="text-[#A1A1AA]" />
               <span>Declared File Paths:</span>
             </div>
             {affectedFiles && affectedFiles.length > 0 ? (
               <ul
                 data-testid="preview-affected-files"
-                className="p-2.5 rounded bg-[#1B1D1F] border border-[#292C2F] space-y-1 text-[11px] font-mono text-[#F0F0ED] max-h-36 overflow-y-auto"
+                className="p-2.5 rounded-md bg-[#16161A] border border-white/[0.06] space-y-1 text-[11px] font-mono text-[#F4F4F5] max-h-36 overflow-y-auto"
               >
                 {affectedFiles.map((file, idx) => (
                   <li key={idx} className="flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#E05252] shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#FF6E42] shrink-0" />
                     <span className="truncate">{file}</span>
                   </li>
                 ))}
@@ -251,7 +290,7 @@ export const TaskApprovalPreview: React.FC<TaskApprovalPreviewProps> = ({
             ) : (
               <div
                 data-testid="preview-no-files"
-                className="p-2 rounded bg-[#1B1D1F] border border-[#292C2F] text-[11px] font-mono text-[#A5A5A0] italic"
+                className="p-2 rounded-md bg-[#16161A] border border-white/[0.06] text-[11px] font-mono text-[#71717A] italic"
               >
                 No specific file paths declared in task payload
               </div>
@@ -261,10 +300,10 @@ export const TaskApprovalPreview: React.FC<TaskApprovalPreviewProps> = ({
           {/* Description & Scope */}
           {task.description && (
             <div className="space-y-1 pt-1">
-              <span className="text-[10px] font-mono uppercase text-[#A5A5A0]/80 font-bold">
+              <span className="text-[10px] font-mono uppercase text-[#71717A] font-semibold">
                 Task Scope / Description:
               </span>
-              <p className="text-[11px] text-[#F0F0ED] leading-relaxed bg-[#1B1D1F] p-2.5 rounded border border-[#292C2F] whitespace-pre-wrap font-sans">
+              <p className="text-[11px] text-[#F4F4F5] leading-relaxed bg-[#16161A] p-2.5 rounded-md border border-white/[0.06] whitespace-pre-wrap font-sans">
                 {task.description}
               </p>
             </div>
@@ -273,15 +312,15 @@ export const TaskApprovalPreview: React.FC<TaskApprovalPreviewProps> = ({
           {/* Acceptance Criteria */}
           {task.acceptanceCriteria && task.acceptanceCriteria.length > 0 && (
             <div className="space-y-1 pt-1">
-              <div className="flex items-center gap-1 text-[10px] font-mono uppercase text-[#A5A5A0]/80 font-bold">
-                <ListChecks size={11} className="text-[#E05252]" />
+              <div className="flex items-center gap-1 text-[10px] font-mono uppercase text-[#71717A] font-semibold">
+                <ListChecks size={11} className="text-[#A1A1AA]" />
                 <span>Declared Acceptance Criteria:</span>
               </div>
-              <ul className="text-[11px] text-[#A5A5A0] space-y-1 pl-1">
+              <ul className="text-[11px] text-[#A1A1AA] space-y-1 pl-1">
                 {task.acceptanceCriteria.map((criterion, idx) => (
                   <li key={idx} className="flex items-start gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#E05252] mt-1 shrink-0" />
-                    <span className="text-[#F0F0ED]">{criterion}</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] mt-1 shrink-0" />
+                    <span className="text-[#F4F4F5]">{criterion}</span>
                   </li>
                 ))}
               </ul>

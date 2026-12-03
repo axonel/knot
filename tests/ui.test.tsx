@@ -1296,8 +1296,11 @@ describe('UI and Branding Components', () => {
           expect(screen.getAllByText('Alpha Project')[0]).toBeInTheDocument();
           expect(screen.getByText('Activity')).toBeInTheDocument();
           expect(screen.getByText('Execution')).toBeInTheDocument();
-          expect(screen.getByText('Diagnostic')).toBeInTheDocument();
+          expect(screen.getByTestId('workspace-utilities-btn')).toBeInTheDocument();
         });
+
+        fireEvent.click(screen.getByTestId('workspace-utilities-btn'));
+        expect(screen.getByText('Diagnostic')).toBeInTheDocument();
       });
     });
   });

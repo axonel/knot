@@ -1,14 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import {
   Sparkles,
-  Play,
   RotateCcw,
   XCircle,
   CheckCircle2,
-  AlertTriangle,
-  Clock,
   Terminal,
-  ShieldAlert,
   ListTodo,
   GitCommit,
 } from 'lucide-react';
@@ -16,7 +12,8 @@ import type { Task, Session, AntigravityStatus, AntigravityUiEvent } from '../..
 import { GitDiffViewer } from './GitDiffViewer.js';
 import { TaskApprovalPreview } from './TaskApprovalPreview.js';
 import { useTaskUndoManager, type PendingTaskAction } from '../../hooks/useTaskUndoManager.js';
-import { SpotlightCard, Magnet, CountUp } from '../ReactBits/index.js';
+import { StatusBadge, type StatusBadgeVariant } from '../ui/StatusBadge.js';
+import { deriveAntigravityHealth } from '../../hooks/useSystemStatus.js';
 
 interface AntigravityExecutionPanelProps {
   session: Session | null;
@@ -29,6 +26,17 @@ interface AntigravityExecutionPanelProps {
   undoAction?: (taskId: string) => void;
   isTaskPending?: (taskId: string) => boolean;
   getPendingAction?: (taskId: string) => PendingTaskAction | undefined;
+}
+
+const ACTIVE_TASK_STATUSES = new Set<Task['status']>([
+  'queued',
+  'awaiting_approval',
+  'approved',
+  'running',
+]);
+
+function isActiveTask(task: Task): boolean {
+  return ACTIVE_TASK_STATUSES.has(task.status);
 }
 
 export const AntigravityExecutionPanel: React.FC<AntigravityExecutionPanelProps> = ({
@@ -46,7 +54,9 @@ export const AntigravityExecutionPanel: React.FC<AntigravityExecutionPanelProps>
   const [status, setStatus] = useState<AntigravityStatus | null>(null);
   const [runningTask, setRunningTask] = useState<Task | null>(null);
   const [activeTab, setActiveTab] = useState<'queue' | 'stream'>('queue');
-  const [streamEvents, setStreamEvents] = useState<Array<{ type: string; timestamp: string; data: Record<string, unknown> }>>([]);
+  const [streamEvents, setStreamEvents] = useState<
+    Array<{ type: string; timestamp: string; data: Record<string, unknown> }>
+  >([]);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [inspectingTaskId, setInspectingTaskId] = useState<string | null>(null);
 
@@ -75,7 +85,6 @@ export const AntigravityExecutionPanel: React.FC<AntigravityExecutionPanelProps>
   const localUndoManager = useTaskUndoManager(async (taskId, actionType) => {
     if (!window.knotApi) return;
     try {
-      // Revalidate task status before executing
       const taskList = session ? await window.knotApi.orchestration.listTasks(session.id) : [];
       const currentTask = taskList.find((t) => t.id === taskId);
       if (currentTask && ['succeeded', 'failed', 'cancelled'].includes(currentTask.status)) {
@@ -142,7 +151,6 @@ export const AntigravityExecutionPanel: React.FC<AntigravityExecutionPanelProps>
 
   const handleApprove = async (taskId: string) => {
     if (!window.knotApi) return;
-    // Safety check: Cannot approve task if it is scheduled for rejection
     const pending = effectiveGetPendingAction(taskId);
     if (pending && pending.actionType === 'reject') {
       return;
@@ -160,7 +168,6 @@ export const AntigravityExecutionPanel: React.FC<AntigravityExecutionPanelProps>
     }
   };
 
-  // Expose handleApprove to parent via callback prop for global Ctrl+Enter shortcut
   useEffect(() => {
     if (onRegisterApproveHandler) {
       onRegisterApproveHandler(handleApprove);
@@ -168,12 +175,10 @@ export const AntigravityExecutionPanel: React.FC<AntigravityExecutionPanelProps>
     }
   }, [onRegisterApproveHandler, session?.id]);
 
-  // Three-second undoable reject
   const handleReject = (task: Task) => {
     effectiveScheduleUndo(task, 'reject');
   };
 
-  // Three-second undoable cancel
   const handleCancel = (task: Task) => {
     effectiveScheduleUndo(task, 'cancel');
   };
@@ -192,135 +197,135 @@ export const AntigravityExecutionPanel: React.FC<AntigravityExecutionPanelProps>
     }
   };
 
-  const getStatusBadge = (task: Task) => {
+  const getTaskStatusBadge = (task: Task) => {
+    let variant: StatusBadgeVariant = 'idle';
+    let label = 'Queued';
+    let pulse = false;
+
     switch (task.status) {
       case 'awaiting_approval':
-        return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#292C2F] text-[#E05252] border border-[#E05252]/40">
-            <AlertTriangle size={10} className="text-[#E05252]" /> Awaiting Approval
-          </span>
-        );
+        variant = 'warning';
+        label = 'Awaiting Approval';
+        break;
       case 'running':
-        return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#292C2F] text-[#E05252] border border-[#E05252]/40">
-            <Play size={10} className="text-[#E05252] animate-pulse" /> Running
-          </span>
-        );
+        variant = 'live';
+        label = 'Running';
+        pulse = true;
+        break;
+      case 'approved':
+        variant = 'ready';
+        label = 'Approved';
+        break;
       case 'succeeded':
-        return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#292C2F] text-[#F0F0ED] border border-emerald-500/40">
-            <CheckCircle2 size={10} className="text-emerald-400" /> Succeeded
-          </span>
-        );
+        variant = 'ready';
+        label = 'Succeeded';
+        break;
       case 'failed':
-        return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#292C2F] text-[#E05252] border border-[#E05252]/50">
-            <XCircle size={10} className="text-[#E05252]" /> Failed
-          </span>
-        );
+        variant = 'error';
+        label = 'Failed';
+        break;
       case 'cancelled':
-        return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#292C2F] text-[#A5A5A0] border border-[#292C2F]">
-            <XCircle size={10} className="text-[#A5A5A0]" /> Cancelled
-          </span>
-        );
+        variant = 'cancelled';
+        label = 'Cancelled';
+        break;
       case 'queued':
       default:
-        return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#000000] text-[#A5A5A0] border border-[#292C2F]">
-            <Clock size={10} className="text-[#A5A5A0]" /> Queued
-          </span>
-        );
+        variant = 'idle';
+        label = 'Queued';
+        break;
     }
+
+    return <StatusBadge status={variant} label={label} pulse={pulse} size="sm" />;
   };
 
-  // Determine highlighted task: priority to running, awaiting_approval, or selected task
-  const activeOrPendingTask = tasks.find(
-    (t) => t.status === 'running' || t.status === 'awaiting_approval'
-  );
+  // Only render the ACTIVE TASK hero block when a task is actually queued/approved/running/awaiting_approval.
+  // Completed, failed, or cancelled tasks belong strictly in the Task Queue / History list below.
+  const activeTasks = tasks.filter(isActiveTask);
+  const selectedActiveTask = selectedTaskId
+    ? activeTasks.find((t) => t.id === selectedTaskId) ?? null
+    : null;
   const highlightedTask =
-    (selectedTaskId ? tasks.find((t) => t.id === selectedTaskId) : null) ||
-    runningTask ||
-    activeOrPendingTask ||
-    tasks[0] ||
+    selectedActiveTask ||
+    (runningTask && isActiveTask(runningTask) ? runningTask : null) ||
+    activeTasks.find((t) => t.status === 'awaiting_approval') ||
+    activeTasks.find((t) => t.status === 'running') ||
+    activeTasks[0] ||
     null;
 
   const isHighlightedPending = highlightedTask ? effectiveIsTaskPending(highlightedTask.id) : false;
-  const highlightedPendingAction = highlightedTask ? effectiveGetPendingAction(highlightedTask.id) : undefined;
+  const highlightedPendingAction = highlightedTask
+    ? effectiveGetPendingAction(highlightedTask.id)
+    : undefined;
   const isPendingCancellation = highlightedPendingAction?.actionType === 'cancel';
   const isPendingRejection = highlightedPendingAction?.actionType === 'reject';
 
+  const workerHealth = deriveAntigravityHealth(status);
+
   return (
-    <div className="flex flex-col h-full bg-[#1B1D1F] border border-[#292C2F] rounded-xl overflow-hidden shadow-md">
+    <div className="flex flex-col h-full bg-[#111113] overflow-hidden">
       {/* Header */}
-      <div className="px-4 py-3 bg-[#1B1D1F] border-b border-[#292C2F] flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2">
-          <Sparkles size={16} className="text-[#E05252]" />
-          <div>
-            <h3 className="text-xs font-bold text-[#F0F0ED]">Antigravity Execution</h3>
-            <div className="text-[10px] text-[#A5A5A0] font-mono">
+      <div className="px-4 py-2.5 bg-[#111113] border-b border-white/[0.06] flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <Sparkles size={15} className="text-[#FF6E42] shrink-0" />
+          <div className="min-w-0">
+            <h3 className="text-xs font-semibold text-[#F4F4F5] truncate">
+              Antigravity Execution
+            </h3>
+            <div className="text-[10px] text-[#71717A] font-mono truncate">
               Deterministic task execution engine
             </div>
           </div>
         </div>
 
-        {/* Process Status Pill */}
-        <div className="flex items-center gap-1.5">
-          {status?.state === 'running' ? (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[#292C2F] text-[#E05252] border border-[#E05252]/40">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#E05252] animate-ping" />
-              Running
-            </span>
-          ) : status?.state === 'error' ? (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[#292C2F] text-[#E05252] border border-[#E05252]">
-              <ShieldAlert size={10} /> Error
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[#000000] text-[#A5A5A0] border border-[#292C2F]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#A5A5A0]" />
-              Idle
-            </span>
-          )}
-        </div>
+        <StatusBadge
+          status={workerHealth.badgeVariant}
+          label={workerHealth.label}
+          pulse={workerHealth.pulse}
+          size="sm"
+        />
       </div>
 
-      {/* Active / Highlighted Task Banner */}
+      {/* Active / Pending Task Hero Block (never shown for completed/cancelled tasks) */}
       {highlightedTask && (
         <div
           data-testid={`highlighted-task-card-${highlightedTask.id}`}
-          className={`p-3.5 border-b space-y-2 shrink-0 ${
-            highlightedTask.status === 'awaiting_approval'
-              ? 'bg-[#000000] border-[#E05252]/40'
-              : 'bg-[#000000] border-[#292C2F]'
-          }`}
+          className="p-3.5 border-b border-white/[0.06] bg-[#16161A] space-y-2.5 shrink-0"
         >
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#E05252]">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span
+              className={`text-[10px] font-mono font-semibold uppercase tracking-wider ${
+                highlightedTask.status === 'awaiting_approval'
+                  ? 'text-[#F59E0B]'
+                  : 'text-[#22C55E]'
+              }`}
+            >
               {highlightedTask.status === 'awaiting_approval' ? 'Requires Approval' : 'Active Task'}
             </span>
-            {getStatusBadge(highlightedTask)}
+            {getTaskStatusBadge(highlightedTask)}
           </div>
 
-          <h4 className="text-xs font-bold text-[#F0F0ED]">{highlightedTask.title}</h4>
+          <h4 className="text-xs font-semibold text-[#F4F4F5] leading-snug">
+            {highlightedTask.title}
+          </h4>
 
           {/* Pending 3-Second Undo Grace Period Banner */}
           {isHighlightedPending && highlightedPendingAction && (
             <div
               data-testid={`active-task-pending-banner-${highlightedTask.id}`}
-              className="p-2.5 rounded-lg bg-[#1B1D1F] border border-[#E05252]/60 space-y-1.5 animate-in fade-in duration-150"
+              className="p-2.5 rounded-md bg-[#111113] border border-[#F59E0B]/30 space-y-1.5"
             >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="p-1 rounded bg-[#E05252]/20 text-[#E05252]">
-                    <RotateCcw size={13} className="animate-pulse" />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="p-1 rounded bg-[#F59E0B]/[0.12] text-[#F59E0B] shrink-0">
+                    <RotateCcw size={12} className="animate-pulse" />
                   </div>
-                  <div>
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#E05252]">
+                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#F59E0B]">
                       {isPendingCancellation ? 'Cancellation Scheduled' : 'Rejection Scheduled'}
                     </span>
                     <span
                       data-testid={`active-task-countdown-${highlightedTask.id}`}
-                      className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#E05252] text-[#F0F0ED]"
+                      className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[#F59E0B]/[0.16] text-[#F59E0B] tabular-nums"
                     >
                       {highlightedPendingAction.secondsRemaining}s remaining
                     </span>
@@ -328,17 +333,18 @@ export const AntigravityExecutionPanel: React.FC<AntigravityExecutionPanelProps>
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => effectiveUndoAction(highlightedTask.id)}
                   data-testid="undo-task-action-btn"
                   aria-label={`Undo ${highlightedPendingAction.actionType} for ${highlightedTask.title}`}
-                  className="px-2.5 py-1 rounded bg-[#292C2F] hover:bg-[#32363a] text-[#F0F0ED] text-xs font-bold flex items-center gap-1 border border-[#E05252] cursor-pointer"
+                  className="px-2.5 py-1 rounded bg-[#1E1E24] hover:bg-[#27272F] text-[#F4F4F5] text-xs font-medium flex items-center gap-1 border border-white/[0.11] cursor-pointer shrink-0"
                 >
-                  <RotateCcw size={11} className="text-[#E05252]" />
+                  <RotateCcw size={11} className="text-[#F59E0B]" />
                   <span>Undo</span>
                 </button>
               </div>
 
-              <p className="text-[10px] text-[#A5A5A0] font-mono">
+              <p className="text-[10px] text-[#A1A1AA] font-mono">
                 {isPendingCancellation
                   ? 'Task execution continues in background until the grace period expires without undo.'
                   : 'Action will dispatch to backend when the 3-second timer expires.'}
@@ -353,39 +359,44 @@ export const AntigravityExecutionPanel: React.FC<AntigravityExecutionPanelProps>
           />
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-2 pt-1">
+          <div className="flex items-center flex-wrap gap-2 pt-1">
             {highlightedTask.status === 'awaiting_approval' ? (
               <>
-                <Magnet padding={12} disabled={false}>
-                  <button
-                    onClick={() => handleApprove(highlightedTask.id)}
-                    disabled={actionLoading === highlightedTask.id || isPendingRejection}
-                    title={isPendingRejection ? 'Task is currently scheduled for rejection' : 'Approve & Dispatch Task (Ctrl+Enter)'}
-                    aria-label="Approve and Dispatch Task (Ctrl+Enter)"
-                    className="px-3 py-1.5 rounded bg-[#E05252] hover:bg-[#ef6565] disabled:opacity-40 disabled:cursor-not-allowed text-[#F0F0ED] text-xs font-semibold flex items-center gap-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05252] cursor-pointer shadow-xs"
-                  >
-                    <CheckCircle2 size={12} />
-                    <span>Approve & Dispatch</span>
-                    <kbd className="hidden sm:inline-flex px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#000000] border border-white/20 text-[#F0F0ED]">
-                      Ctrl+Enter
-                    </kbd>
-                  </button>
-                </Magnet>
+                <button
+                  type="button"
+                  onClick={() => handleApprove(highlightedTask.id)}
+                  disabled={actionLoading === highlightedTask.id || isPendingRejection}
+                  title={
+                    isPendingRejection
+                      ? 'Task is currently scheduled for rejection'
+                      : 'Approve & Dispatch Task (Ctrl+Enter)'
+                  }
+                  aria-label="Approve and Dispatch Task (Ctrl+Enter)"
+                  className="px-3 py-1.5 rounded-md bg-[#FF6E42] hover:bg-[#ff825c] disabled:opacity-40 disabled:cursor-not-allowed text-[#09090B] text-xs font-semibold flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] cursor-pointer"
+                >
+                  <CheckCircle2 size={12} />
+                  <span>Approve &amp; Dispatch</span>
+                  <kbd className="hidden sm:inline-flex px-1 py-0.5 rounded text-[10px] font-mono bg-[#09090B]/20 text-[#09090B]">
+                    Ctrl+Enter
+                  </kbd>
+                </button>
                 {isPendingRejection ? (
                   <button
+                    type="button"
                     onClick={() => effectiveUndoAction(highlightedTask.id)}
                     data-testid="undo-rejection-btn"
-                    className="px-3 py-1 rounded bg-[#292C2F] hover:bg-[#32363a] text-[#F0F0ED] text-xs font-semibold flex items-center gap-1.5 border border-[#E05252] cursor-pointer"
+                    className="px-3 py-1.5 rounded-md bg-[#1E1E24] hover:bg-[#27272F] text-[#F4F4F5] text-xs font-medium flex items-center gap-1.5 border border-[#F59E0B]/40 cursor-pointer"
                   >
-                    <RotateCcw size={12} className="text-[#E05252]" />
+                    <RotateCcw size={12} className="text-[#F59E0B]" />
                     <span>Undo Rejection</span>
                   </button>
                 ) : (
                   <button
+                    type="button"
                     onClick={() => handleReject(highlightedTask)}
                     disabled={actionLoading === highlightedTask.id}
                     data-testid="reject-task-btn"
-                    className="px-3 py-1 rounded bg-[#000000] hover:bg-rose-950/50 text-[#E05252] border border-[#E05252]/40 text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer"
+                    className="px-3 py-1.5 rounded-md bg-[#EF4444]/[0.12] hover:bg-[#EF4444]/20 text-[#EF4444] border border-[#EF4444]/25 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
                   >
                     <XCircle size={12} />
                     <span>Reject</span>
@@ -396,27 +407,30 @@ export const AntigravityExecutionPanel: React.FC<AntigravityExecutionPanelProps>
               <>
                 {isPendingCancellation ? (
                   <button
+                    type="button"
                     onClick={() => effectiveUndoAction(highlightedTask.id)}
                     data-testid="undo-cancellation-btn"
-                    className="px-2.5 py-1 rounded bg-[#292C2F] hover:bg-[#32363a] text-[#F0F0ED] text-xs font-semibold flex items-center gap-1.5 border border-[#E05252] cursor-pointer"
+                    className="px-2.5 py-1 rounded-md bg-[#1E1E24] hover:bg-[#27272F] text-[#F4F4F5] text-xs font-medium flex items-center gap-1.5 border border-[#F59E0B]/40 cursor-pointer"
                   >
-                    <RotateCcw size={12} className="text-[#E05252]" />
+                    <RotateCcw size={12} className="text-[#F59E0B]" />
                     <span>Undo Cancellation</span>
                   </button>
                 ) : (
                   <button
+                    type="button"
                     onClick={() => handleCancel(highlightedTask)}
                     disabled={actionLoading === highlightedTask.id}
                     data-testid="cancel-task-btn"
-                    className="px-2.5 py-1 rounded bg-[#000000] hover:bg-rose-950/50 text-[#E05252] border border-[#E05252]/40 text-xs font-medium flex items-center gap-1 transition-all cursor-pointer"
+                    className="px-2.5 py-1 rounded-md bg-[#EF4444]/[0.12] hover:bg-[#EF4444]/20 text-[#EF4444] border border-[#EF4444]/25 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
                   >
                     <XCircle size={12} />
                     <span>Cancel Task</span>
                   </button>
                 )}
                 <button
+                  type="button"
                   onClick={() => setInspectingTaskId(highlightedTask.id)}
-                  className="px-2.5 py-1 rounded bg-[#292C2F] hover:bg-[#32363a] text-[#F0F0ED] text-xs font-medium flex items-center gap-1 transition-all cursor-pointer border border-[#292C2F]"
+                  className="px-2.5 py-1 rounded-md bg-[#1E1E24] hover:bg-[#27272F] text-[#F4F4F5] text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer border border-white/[0.06]"
                 >
                   <GitCommit size={12} />
                   <span>Inspect Git Changes</span>
@@ -424,8 +438,9 @@ export const AntigravityExecutionPanel: React.FC<AntigravityExecutionPanelProps>
               </>
             ) : (
               <button
+                type="button"
                 onClick={() => setInspectingTaskId(highlightedTask.id)}
-                className="px-2.5 py-1 rounded bg-[#292C2F] hover:bg-[#32363a] text-[#F0F0ED] text-xs font-medium flex items-center gap-1 transition-all cursor-pointer border border-[#292C2F]"
+                className="px-2.5 py-1 rounded-md bg-[#1E1E24] hover:bg-[#27272F] text-[#F4F4F5] text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer border border-white/[0.06]"
               >
                 <GitCommit size={12} />
                 <span>Inspect Git Changes</span>
@@ -436,120 +451,126 @@ export const AntigravityExecutionPanel: React.FC<AntigravityExecutionPanelProps>
       )}
 
       {/* Tabs */}
-      <div className="flex items-center border-b border-[#292C2F] bg-[#000000] px-3 shrink-0">
+      <div className="flex items-center border-b border-white/[0.06] bg-[#111113] px-3 shrink-0">
         <button
+          type="button"
           onClick={() => setActiveTab('queue')}
-          className={`px-3 py-2 text-xs font-medium border-b-2 flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`px-3 py-2 text-xs font-medium border-b-2 flex items-center gap-1.5 transition-colors cursor-pointer ${
             activeTab === 'queue'
-              ? 'border-[#E05252] text-[#F0F0ED] font-bold'
-              : 'border-transparent text-[#A5A5A0] hover:text-[#F0F0ED]'
+              ? 'border-[#FF6E42] text-[#F4F4F5] font-semibold'
+              : 'border-transparent text-[#A1A1AA] hover:text-[#F4F4F5]'
           }`}
         >
           <ListTodo size={12} />
-          <span>Task Queue (<CountUp to={tasks.length} />)</span>
+          <span className="tabular-nums">Task Queue ({tasks.length})</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('stream')}
-          className={`px-3 py-2 text-xs font-medium border-b-2 flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`px-3 py-2 text-xs font-medium border-b-2 flex items-center gap-1.5 transition-colors cursor-pointer ${
             activeTab === 'stream'
-              ? 'border-[#E05252] text-[#F0F0ED] font-bold'
-              : 'border-transparent text-[#A5A5A0] hover:text-[#F0F0ED]'
+              ? 'border-[#FF6E42] text-[#F4F4F5] font-semibold'
+              : 'border-transparent text-[#A1A1AA] hover:text-[#F4F4F5]'
           }`}
         >
           <Terminal size={12} />
-          <span>Live Stream (<CountUp to={streamEvents.length} />)</span>
+          <span className="tabular-nums">Live Stream ({streamEvents.length})</span>
         </button>
       </div>
 
       {/* Tab Content */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2 bg-[#000000]">
+      <div className="flex-1 overflow-y-auto p-3 space-y-2 bg-[#111113]">
         {activeTab === 'queue' ? (
           tasks.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center p-6 text-[#A5A5A0] text-xs">
-              <ListTodo size={24} className="mb-2 text-[#E05252] opacity-50" />
-              <p className="font-semibold text-[#F0F0ED]">No tasks in queue</p>
-              <p className="text-[11px] mt-1 max-w-xs text-[#A5A5A0]">
+            <div className="h-full flex flex-col items-center justify-center text-center p-6 text-[#A1A1AA] text-xs">
+              <ListTodo size={22} className="mb-2 text-[#71717A]" />
+              <p className="font-semibold text-[#F4F4F5]">No tasks in queue</p>
+              <p className="text-[11px] mt-1 max-w-xs text-[#71717A]">
                 Tasks delegated by ChatGPT will automatically appear and queue here for execution.
               </p>
             </div>
           ) : (
             tasks.map((task) => {
-              const isSelected = selectedTaskId === task.id || (!selectedTaskId && highlightedTask?.id === task.id);
+              const isSelected =
+                selectedTaskId === task.id ||
+                (!selectedTaskId && highlightedTask?.id === task.id);
+
               return (
-                <SpotlightCard
+                <div
                   key={task.id}
-                  spotlightColor="rgba(224, 82, 82, 0.1)"
+                  data-testid={`task-history-item-${task.id}`}
                   onClick={() => onSelectTaskId?.(task.id)}
-                  className={`p-2.5 rounded-lg bg-[#1B1D1F] border space-y-1.5 transition-all cursor-pointer ${
+                  className={`p-3 rounded-lg space-y-2 transition-colors cursor-pointer border ${
                     isSelected
-                      ? 'border-[#E05252] bg-[#292C2F]/50 shadow-xs'
-                      : 'border-[#292C2F] hover:border-[#E05252]/40'
+                      ? 'bg-[#1E1E24] border-white/[0.11]'
+                      : 'bg-[#16161A] border-white/[0.06] hover:border-white/[0.11]'
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="font-semibold text-xs text-[#F0F0ED] truncate">
-                        {task.title}
-                      </span>
-                    </div>
-                    {getStatusBadge(task)}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-xs text-[#F4F4F5] truncate">
+                      {task.title}
+                    </span>
+                    {getTaskStatusBadge(task)}
                   </div>
 
-                  <div className="flex items-center justify-between text-[10px] font-mono text-[#A5A5A0] pt-1">
+                  <div className="flex items-center justify-between text-[10px] font-mono text-[#71717A] tabular-nums">
                     <span>Priority: {task.priority || 'normal'}</span>
                     <span>{new Date(task.createdAt).toLocaleTimeString()}</span>
                   </div>
 
-                  {/* Inspect or Retry buttons for items in list */}
-                  <div className="pt-1 flex items-center gap-2">
+                  <div className="pt-0.5 flex items-center gap-2">
                     <button
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         setInspectingTaskId(task.id);
                       }}
-                      className="px-2 py-0.5 rounded bg-[#000000] hover:bg-[#292C2F] text-[#F0F0ED] border border-[#292C2F] text-[10px] font-mono flex items-center gap-1 transition-all cursor-pointer"
+                      className="px-2 py-1 rounded bg-[#111113] hover:bg-[#1E1E24] text-[#F4F4F5] border border-white/[0.06] text-[11px] font-mono flex items-center gap-1 transition-colors cursor-pointer"
                     >
                       <GitCommit size={10} /> Inspect Changes
                     </button>
                     {['failed', 'cancelled'].includes(task.status) && (
                       <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           handleRetry(task.id);
                         }}
                         disabled={actionLoading === task.id}
-                        className="px-2 py-0.5 rounded bg-[#292C2F] hover:bg-[#32363a] text-[#F0F0ED] text-[10px] font-mono flex items-center gap-1 transition-all cursor-pointer border border-[#292C2F]"
+                        className="px-2 py-1 rounded bg-[#1E1E24] hover:bg-[#27272F] text-[#F4F4F5] text-[11px] font-mono flex items-center gap-1 transition-colors cursor-pointer border border-white/[0.06]"
                       >
-                        <RotateCcw size={10} /> Retry Task
+                        <RotateCcw size={10} /> Retry
                       </button>
                     )}
                   </div>
-                </SpotlightCard>
+                </div>
               );
             })
           )
+        ) : streamEvents.length === 0 ? (
+          <div className="h-full flex flex-col items-center justify-center text-center p-6 text-[#71717A] text-xs font-mono">
+            Waiting for execution stream events...
+          </div>
         ) : (
-          /* Live Stream view */
-          streamEvents.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center p-6 text-[#A5A5A0] text-xs font-mono">
-              Waiting for execution stream events...
-            </div>
-          ) : (
-            <div className="space-y-1 font-mono text-[11px]">
-              {streamEvents.map((evt, idx) => (
-                <div key={idx} className="p-2 rounded bg-[#1B1D1F] border border-[#292C2F]">
-                  <div className="flex items-center justify-between text-[10px] text-[#E05252]">
-                    <span className="font-bold">{evt.type}</span>
-                    <span className="text-[#A5A5A0]">{new Date(evt.timestamp).toLocaleTimeString()}</span>
-                  </div>
-                  <pre className="text-[10px] text-[#F0F0ED] overflow-x-auto whitespace-pre-wrap mt-1 font-mono">
-                    {JSON.stringify(evt.data, null, 2)}
-                  </pre>
+          <div className="space-y-1.5 font-mono text-[11px]">
+            {streamEvents.map((evt, idx) => (
+              <div
+                key={idx}
+                className="p-2.5 rounded-md bg-[#16161A] border border-white/[0.06]"
+              >
+                <div className="flex items-center justify-between text-[10px] text-[#FF6E42] tabular-nums">
+                  <span className="font-semibold">{evt.type}</span>
+                  <span className="text-[#71717A]">
+                    {new Date(evt.timestamp).toLocaleTimeString()}
+                  </span>
                 </div>
-              ))}
-            </div>
-          )
+                <pre className="text-[10px] text-[#F4F4F5] overflow-x-auto whitespace-pre-wrap mt-1 font-mono">
+                  {JSON.stringify(evt.data, null, 2)}
+                </pre>
+              </div>
+            ))}
+          </div>
         )}
       </div>
 

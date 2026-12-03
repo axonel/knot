@@ -9,7 +9,7 @@ import { useSystemStatus } from '../../hooks/useSystemStatus.js';
 import { Play, Square, Loader2, AlertCircle, Key } from 'lucide-react';
 
 export const ProcessManager: React.FC = () => {
-  const { setDesktopCommanderStatus } = useSystemStatus();
+  const { setDesktopCommanderStatus } = useSystemStatus({ passive: true });
   const [status, setStatus] = useState<ProcessStatusInfo>({
     state: 'Stopped',
     connectionState: 'disconnected',

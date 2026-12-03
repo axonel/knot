@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  Layers,
   Compass,
   Sparkles,
   ShieldCheck,
@@ -15,6 +14,8 @@ import {
   Minimize2,
   X,
   Keyboard,
+  MoreHorizontal,
+  Radio,
 } from 'lucide-react';
 import type {
   Project,
@@ -34,8 +35,11 @@ import { ReliabilityModal } from './ReliabilityModal.js';
 import { SecurityModal } from './SecurityModal.js';
 import { KeyboardShortcutsModal } from './KeyboardShortcutsModal.js';
 import { useTaskUndoManager } from '../../hooks/useTaskUndoManager.js';
+import { useSystemStatus } from '../../hooks/useSystemStatus.js';
 import { UndoNotificationBanner } from '../Safety/UndoNotificationBanner.js';
 import { isEditableTarget } from '../../utils/keyboardUtils.js';
+import { SessionSelector } from '../ui/SessionSelector.js';
+import { CopyableMonoChip } from '../ui/CopyableMonoChip.js';
 
 interface CollaborationWorkspaceProps {
   isFocusMode?: boolean;
@@ -50,6 +54,10 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
   centerView: externalCenterView,
   onCenterViewChange: externalCenterViewChange,
 }) => {
+  const { setBridgeStatus: setGlobalBridgeStatus, setTrackedSessionId } = useSystemStatus({
+    passive: true,
+  });
+
   const [projects, setProjects] = useState<Project[]>([]);
   const [sessionsByProject, setSessionsByProject] = useState<Map<string, Session[]>>(new Map());
   const [tasksBySession, setTasksBySession] = useState<Map<string, Task[]>>(new Map());
@@ -66,7 +74,9 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Window size tracking for responsive desktop tiling (e.g. ~960px half-screen on 1080p)
-  const [windowWidth, setWindowWidth] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1400));
+  const [windowWidth, setWindowWidth] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1400
+  );
 
   useEffect(() => {
     const handleResize = () => setWindowWidth(window.innerWidth);
@@ -94,41 +104,34 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
   const [showLeftActivity, setShowLeftActivity] = useState(true);
   const [showRightExecution, setShowRightExecution] = useState(true);
   const [showDiagnostic, setShowDiagnostic] = useState(false);
+  const [showUtilitiesMenu, setShowUtilitiesMenu] = useState(false);
 
   // Compact drawer state ('none' | 'projects' | 'activity' | 'execution')
-  const [compactDrawer, setCompactDrawer] = useState<'none' | 'projects' | 'activity' | 'execution'>('none');
+  const [compactDrawer, setCompactDrawer] = useState<
+    'none' | 'projects' | 'activity' | 'execution'
+  >('none');
 
   // View state: conversation vs context vault vs unified timeline
-  const [internalCenterView, setInternalCenterView] = useState<'conversation' | 'context' | 'timeline'>('conversation');
+  const [internalCenterView, setInternalCenterView] = useState<
+    'conversation' | 'context' | 'timeline'
+  >('conversation');
   const centerView = externalCenterView !== undefined ? externalCenterView : internalCenterView;
-  const setCenterView = useCallback((view: 'conversation' | 'context' | 'timeline') => {
-    if (externalCenterViewChange) {
-      externalCenterViewChange(view);
-    } else {
-      setInternalCenterView(view);
-    }
-  }, [externalCenterViewChange]);
+  const setCenterView = useCallback(
+    (view: 'conversation' | 'context' | 'timeline') => {
+      if (externalCenterViewChange) {
+        externalCenterViewChange(view);
+      } else {
+        setInternalCenterView(view);
+      }
+    },
+    [externalCenterViewChange]
+  );
 
   const [selectedTimelineTaskId, setSelectedTimelineTaskId] = useState<string | null>(null);
   const [unresolvedConflictsCount, setUnresolvedConflictsCount] = useState(0);
 
-  // Keyboard Shortcuts modal state
-  const [showShortcutsModal, setShowShortcutsModal] = useState(false);
-
-  // Task selection & approval refs/state for Ctrl+Enter
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const [isApprovingTask, setIsApprovingTask] = useState(false);
-  const executionApproveHandlerRef = useRef<((taskId: string) => Promise<void>) | null>(null);
-
-  // Focus restoration refs for closing overlays and drawers
-  const activityToggleBtnRef = useRef<HTMLButtonElement | null>(null);
-  const executionToggleBtnRef = useRef<HTMLButtonElement | null>(null);
-  const projectsToggleBtnRef = useRef<HTMLButtonElement | null>(null);
-  const shortcutsBtnRef = useRef<HTMLButtonElement | null>(null);
-  const reliabilityBtnRef = useRef<HTMLButtonElement | null>(null);
-  const securityBtnRef = useRef<HTMLButtonElement | null>(null);
-
   // Modals
+  const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const [showNewProjectModal, setShowNewProjectModal] = useState(false);
   const [showNewSessionModal, setShowNewSessionModal] = useState(false);
   const [showReliabilityModal, setShowReliabilityModal] = useState(false);
@@ -138,6 +141,18 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
   const [modalSessionTitle, setModalSessionTitle] = useState('');
   const [targetProjectForSession, setTargetProjectForSession] = useState<Project | null>(null);
 
+  // Task selection & approval refs/state for Ctrl+Enter
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [isApprovingTask, setIsApprovingTask] = useState(false);
+  const executionApproveHandlerRef = useRef<((taskId: string) => Promise<void>) | null>(null);
+
+  // Focus restoration refs
+  const activityToggleBtnRef = useRef<HTMLButtonElement | null>(null);
+  const executionToggleBtnRef = useRef<HTMLButtonElement | null>(null);
+  const projectsToggleBtnRef = useRef<HTMLButtonElement | null>(null);
+  const utilitiesBtnRef = useRef<HTMLButtonElement | null>(null);
+  const utilitiesMenuRef = useRef<HTMLDivElement | null>(null);
+
   const updateSelectedProject = (p: Project | null) => {
     selectedProjectRef.current = p;
     setSelectedProject(p);
@@ -146,6 +161,7 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
   const updateSelectedSession = (s: Session | null) => {
     selectedSessionRef.current = s;
     setSelectedSession(s);
+    setTrackedSessionId(s?.id ?? null);
   };
 
   const selectSession = async (project: Project, session: Session) => {
@@ -168,6 +184,7 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
       setSessionPaths(paths);
       const status = await window.knotApi.bridge.getStatus(session.id);
       setBridgeStatus(status);
+      setGlobalBridgeStatus(status);
     } catch (err) {
       console.error('[CollaborationWorkspace] Error initializing session bridge:', err);
     }
@@ -179,6 +196,43 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
       setCompactDrawer('none');
     }
   };
+
+  const handleProjectDropdownChange = (projectId: string) => {
+    const project = projects.find((p) => p.id === projectId);
+    if (!project) return;
+    const projectSessions = sessionsByProject.get(project.id) || [];
+    if (projectSessions.length > 0) {
+      handleSelectSession(project, projectSessions[0]);
+    } else {
+      updateSelectedProject(project);
+      updateSelectedSession(null);
+      setSessionPaths(null);
+    }
+  };
+
+  const handleSessionDropdownChange = (sessionId: string) => {
+    if (!selectedProject) return;
+    const projectSessions = sessionsByProject.get(selectedProject.id) || [];
+    const session = projectSessions.find((s) => s.id === sessionId);
+    if (session) {
+      handleSelectSession(selectedProject, session);
+    }
+  };
+
+  // Close utilities menu on outside click
+  useEffect(() => {
+    if (!showUtilitiesMenu) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        utilitiesMenuRef.current &&
+        !utilitiesMenuRef.current.contains(e.target as Node)
+      ) {
+        setShowUtilitiesMenu(false);
+      }
+    };
+    window.addEventListener('mousedown', handleClickOutside);
+    return () => window.removeEventListener('mousedown', handleClickOutside);
+  }, [showUtilitiesMenu]);
 
   // Load all workspace projects, sessions, tasks, and conflicts
   const loadWorkspaceData = useCallback(async () => {
@@ -205,7 +259,6 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
       setSessionsByProject(sessionMap);
       setTasksBySession(taskMap);
 
-      // Auto-select first active session on boot if none active
       if (!hasAutoSelectedRef.current) {
         let firstS: { p: Project; s: Session } | null = null;
         for (const p of projectList) {
@@ -222,10 +275,11 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
         }
       }
 
-      // Check conflicts for active session
       if (selectedSessionRef.current) {
         try {
-          const conflicts = await window.knotApi.context.listConflicts(selectedSessionRef.current.id);
+          const conflicts = await window.knotApi.context.listConflicts(
+            selectedSessionRef.current.id
+          );
           const unresolved = conflicts.filter((c) => !c.resolvedAt);
           setUnresolvedConflictsCount(unresolved.length);
         } catch {
@@ -253,7 +307,6 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
 
     if (!window.knotApi) return;
 
-    // Listen to bridge inbound/outbound events for real-time reactivity
     const unlistenBridge = window.knotApi.bridge.onEvent((evt) => {
       if (
         evt.type === 'message-received' ||
@@ -272,7 +325,10 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
       if (selectedSessionRef.current) {
         window.knotApi!.bridge
           .getStatus(selectedSessionRef.current.id)
-          .then((st) => setBridgeStatus(st))
+          .then((st) => {
+            setBridgeStatus(st);
+            setGlobalBridgeStatus(st);
+          })
           .catch(() => {});
       }
     });
@@ -284,7 +340,7 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
         clearTimeout(debounceTimerRef.current);
       }
     };
-  }, [loadWorkspaceData, triggerDebouncedLoad]);
+  }, [loadWorkspaceData, triggerDebouncedLoad, setGlobalBridgeStatus]);
 
   // Active session tasks and current effective task selection
   const activeSessionTasks = selectedSession ? tasksBySession.get(selectedSession.id) || [] : [];
@@ -292,6 +348,7 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
     selectedTaskId && activeSessionTasks.some((t) => t.id === selectedTaskId)
       ? selectedTaskId
       : activeSessionTasks.find((t) => t.status === 'awaiting_approval')?.id ||
+        activeSessionTasks.find((t) => t.status === 'running')?.id ||
         activeSessionTasks[0]?.id ||
         null;
 
@@ -305,10 +362,9 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
   } = useTaskUndoManager(async (taskId, actionType) => {
     if (!window.knotApi) return;
     try {
-      // Revalidate task status before executing backend action
       const currentTask = activeSessionTasks.find((t) => t.id === taskId);
       if (currentTask && ['succeeded', 'failed', 'cancelled'].includes(currentTask.status)) {
-        return; // Already resolved, skip redundant action
+        return;
       }
 
       if (actionType === 'cancel') {
@@ -318,7 +374,10 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
       }
       await loadWorkspaceData();
     } catch (err) {
-      console.error(`[CollaborationWorkspace] Failed executing deferred ${actionType} for ${taskId}:`, err);
+      console.error(
+        `[CollaborationWorkspace] Failed executing deferred ${actionType} for ${taskId}:`,
+        err
+      );
     }
   });
 
@@ -326,14 +385,12 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
   const handleApproveSelectedTask = useCallback(async () => {
     if (isApprovingTask || !effectiveSelectedTaskId) return;
 
-    // Safety invariant: cannot approve if task is currently undergoing pending rejection
     const pending = getPendingAction(effectiveSelectedTaskId);
     if (pending && pending.actionType === 'reject') {
       return;
     }
 
     const targetTask = activeSessionTasks.find((t) => t.id === effectiveSelectedTaskId);
-    // Strict safety invariant: only approve tasks that are genuinely awaiting approval
     if (!targetTask || targetTask.status !== 'awaiting_approval') {
       return;
     }
@@ -351,20 +408,24 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
     } finally {
       setIsApprovingTask(false);
     }
-  }, [isApprovingTask, effectiveSelectedTaskId, activeSessionTasks, loadWorkspaceData, getPendingAction]);
+  }, [
+    isApprovingTask,
+    effectiveSelectedTaskId,
+    activeSessionTasks,
+    loadWorkspaceData,
+    getPendingAction,
+  ]);
 
   // Global Keyboard Shortcuts Listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Prevent key-repeat from triggering duplicate operations
       if (e.repeat) return;
 
-      // Esc closes highest-priority open modal, diff viewer or drawer
       if (e.key === 'Escape') {
         if (showShortcutsModal) {
           e.preventDefault();
           setShowShortcutsModal(false);
-          shortcutsBtnRef.current?.focus();
+          utilitiesBtnRef.current?.focus();
           return;
         }
         if (showNewSessionModal) {
@@ -380,13 +441,19 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
         if (showReliabilityModal) {
           e.preventDefault();
           setShowReliabilityModal(false);
-          reliabilityBtnRef.current?.focus();
+          utilitiesBtnRef.current?.focus();
           return;
         }
         if (showSecurityModal) {
           e.preventDefault();
           setShowSecurityModal(false);
-          securityBtnRef.current?.focus();
+          utilitiesBtnRef.current?.focus();
+          return;
+        }
+        if (showUtilitiesMenu) {
+          e.preventDefault();
+          setShowUtilitiesMenu(false);
+          utilitiesBtnRef.current?.focus();
           return;
         }
         if (compactDrawer !== 'none') {
@@ -401,19 +468,16 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
         return;
       }
 
-      // Input guard: Do not trigger shortcuts while typing in inputs, textareas, or editors
       if (isEditableTarget(e.target)) {
         return;
       }
 
-      // Ctrl + Enter: Approve currently selected task if awaiting approval
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
         handleApproveSelectedTask();
         return;
       }
 
-      // Ctrl + B: Toggle ChatGPT Planner / Activity panel or drawer
       if ((e.ctrlKey || e.metaKey) && (e.key === 'b' || e.key === 'B')) {
         e.preventDefault();
         if (isCompact || isFocusMode) {
@@ -428,12 +492,10 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
         return;
       }
 
-      // Disallow single-key shortcuts when modifier keys are pressed
       if (e.ctrlKey || e.altKey || e.metaKey) {
         return;
       }
 
-      // Single-key navigation shortcuts
       if (e.key === '1') {
         e.preventDefault();
         setCenterView('conversation');
@@ -469,12 +531,12 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
     showNewProjectModal,
     showReliabilityModal,
     showSecurityModal,
+    showUtilitiesMenu,
     compactDrawer,
     handleApproveSelectedTask,
     setCenterView,
   ]);
 
-  // Handle Project Creation Modal
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!window.knotApi || !modalProjectName.trim()) return;
@@ -489,7 +551,6 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
       setModalRepoPath('');
       setShowNewProjectModal(false);
 
-      // Auto-create default session for new project
       const s = await window.knotApi.sessions.create({
         projectId: p.id,
         title: 'Initial Session',
@@ -502,7 +563,6 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
     }
   };
 
-  // Handle Session Creation Modal
   const handleCreateSession = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!window.knotApi || !targetProjectForSession || !modalSessionTitle.trim()) return;
@@ -536,31 +596,46 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
     }
   };
 
+  const activeProjectSessions = selectedProject
+    ? sessionsByProject.get(selectedProject.id) || []
+    : [];
+
   return (
-    <div className="flex h-full w-full overflow-hidden bg-[#000000] relative">
+    <div className="flex h-[calc(100vh-44px)] w-full overflow-hidden bg-[#09090B] relative">
       {/* Workspace Project Tree: Inline in Wide Mode, Slide-Over Drawer in Compact or Focus Mode */}
       <div
         aria-hidden={isCompact || isFocusMode ? compactDrawer !== 'projects' : !showProjectTree}
-        inert={(isCompact || isFocusMode ? compactDrawer !== 'projects' : !showProjectTree) ? true : undefined}
+        inert={
+          (isCompact || isFocusMode ? compactDrawer !== 'projects' : !showProjectTree)
+            ? true
+            : undefined
+        }
         className={
           isCompact || isFocusMode
-            ? `absolute inset-y-0 left-0 z-40 w-72 max-w-[85vw] bg-[#1B1D1F] border-r border-[#F0F0ED]/15 shadow-2xl flex flex-col transition-transform duration-200 ease-out ${
-                compactDrawer === 'projects' ? 'translate-x-0' : '-translate-x-full pointer-events-none'
+            ? `absolute inset-y-0 left-0 z-40 w-72 max-w-[85vw] bg-[#111113] border-r border-white/[0.06] shadow-2xl flex flex-col transition-transform duration-200 ease-out ${
+                compactDrawer === 'projects'
+                  ? 'translate-x-0'
+                  : '-translate-x-full pointer-events-none'
               }`
             : `shrink-0 h-full transition-all duration-200 overflow-hidden ${
-                showProjectTree ? 'w-60 xl:w-64 opacity-100' : 'w-0 opacity-0 pointer-events-none'
+                showProjectTree
+                  ? 'w-56 xl:w-60 opacity-100 border-r border-white/[0.06]'
+                  : 'w-0 opacity-0 pointer-events-none'
               }`
         }
       >
         {(isCompact || isFocusMode) && (
-          <div className="flex items-center justify-between px-3 py-2 border-b border-[#F0F0ED]/10 bg-[#000000]">
+          <div className="flex items-center justify-between px-3 py-2 border-b border-white/[0.06] bg-[#111113]">
             <div className="flex items-center gap-2">
-              <FolderGit2 size={14} className="text-[#E05252]" />
-              <span className="text-xs font-mono font-bold text-[#F0F0ED]">Projects & Sessions</span>
+              <FolderGit2 size={14} className="text-[#FF6E42]" />
+              <span className="text-xs font-mono font-semibold text-[#F4F4F5]">
+                Projects &amp; Sessions
+              </span>
             </div>
             <button
+              type="button"
               onClick={() => setCompactDrawer('none')}
-              className="p-1 rounded text-[#F0F0ED]/60 hover:text-[#F0F0ED] hover:bg-[#F0F0ED]/10 text-xs cursor-pointer"
+              className="p-1 rounded text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] text-xs cursor-pointer"
               title="Close Drawer"
             >
               <X size={14} />
@@ -587,20 +662,14 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
 
       {/* Main Workspace Panels Area */}
       <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden relative">
-        {/* Workspace Toolbar Header */}
-        <div className="px-3 py-2 bg-[#1B1D1F] border-b border-[#F0F0ED]/10 flex flex-wrap items-center justify-between gap-2 shrink-0 select-none">
-          {/* Left Cluster: Project/Session Context & Tree Toggle */}
-          <div className="flex items-center gap-2 min-w-0">
-            {/* Title / Identity Badge */}
-            <div className="flex items-center gap-1.5 shrink-0">
-              <Layers size={15} className="text-[#292C2F]" />
-              <span className="text-xs font-bold text-[#F0F0ED] uppercase tracking-wider font-mono hidden sm:inline">
-                Multi-Agent Workspace
-              </span>
-            </div>
+        {/* Decluttered Workspace Sub-Header */}
+        <div className="px-4 py-1.5 min-h-11 bg-[#111113] border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5 shrink-0 select-none">
+          <span className="sr-only">Multi-Agent Workspace</span>
 
-            {/* Project Tree Toggle Button */}
+          {/* Left Cluster: Tree Toggle, SessionSelector & Compact Bridge Path Chip */}
+          <div className="flex items-center gap-2 min-w-0 flex-wrap">
             <button
+              type="button"
               ref={projectsToggleBtnRef}
               onClick={() => {
                 if (isCompact || isFocusMode) {
@@ -617,84 +686,94 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
                   : 'Expand Projects Panel'
               }
               aria-label="Projects and Sessions"
-              className={`px-2 py-1 rounded text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05252] ${
+              className={`px-2 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] ${
                 (isCompact || isFocusMode ? compactDrawer === 'projects' : showProjectTree)
-                  ? 'bg-[#292C2F] text-[#F0F0ED] border-[#292C2F] font-semibold'
-                  : 'bg-[#000000] text-[#F0F0ED]/70 border-[#F0F0ED]/10 hover:text-[#F0F0ED]'
+                  ? 'bg-[#1E1E24] text-[#F4F4F5] border-white/[0.11]'
+                  : 'bg-[#16161A] text-[#A1A1AA] border-white/[0.06] hover:text-[#F4F4F5] hover:bg-[#1E1E24]'
               }`}
             >
-              <FolderGit2 size={13} className="text-[#E05252] shrink-0" />
-              <span className="truncate max-w-[100px] sm:max-w-[140px]">
-                {selectedProject ? selectedProject.name : 'Projects'}
-              </span>
-              <span className="text-[10px] font-mono px-1 rounded bg-[#000000]/60 text-[#F0F0ED]/60 shrink-0">
+              <FolderGit2 size={13} className="text-[#A1A1AA] shrink-0" />
+              <span className="hidden xl:inline text-[11px]">Tree</span>
+              <span className="text-[10px] font-mono px-1 rounded bg-[#111113] text-[#71717A] tabular-nums">
                 {projects.length}
               </span>
             </button>
 
-            {/* Session Breadcrumb */}
-            {selectedSession && (
-              <div className="flex items-center gap-1 text-xs text-[#F0F0ED]/60 font-mono truncate min-w-0">
-                <span>/</span>
-                <span className="text-[#E05252] font-semibold truncate max-w-[100px] sm:max-w-[160px]">
-                  {selectedSession.title}
-                </span>
-              </div>
+            <SessionSelector
+              projects={projects}
+              sessions={activeProjectSessions}
+              selectedProjectId={selectedProject?.id ?? null}
+              selectedSessionId={selectedSession?.id ?? null}
+              onSelectProject={handleProjectDropdownChange}
+              onSelectSession={handleSessionDropdownChange}
+              compact={true}
+            />
+
+            {sessionPaths?.sessionDir && selectedSession && (
+              <CopyableMonoChip
+                value={sessionPaths.sessionDir}
+                displayValue={`.../sessions/${selectedSession.id.slice(0, 8)}`}
+                label="Bridge"
+                maxWidthClass="max-w-[200px]"
+                className="hidden lg:inline-flex"
+              />
             )}
           </div>
 
-          {/* Center Cluster: 3-Way Workspace View Switcher */}
-          <div className="flex items-center bg-[#000000] p-0.5 rounded-lg border border-[#F0F0ED]/10">
+          {/* Center Cluster: Segmented Control (Conversation | Vault | Timeline) */}
+          <div className="flex items-center bg-[#16161A] p-0.5 rounded-md border border-white/[0.06]">
             <button
+              type="button"
               onClick={() => setCenterView('conversation')}
               title="Conversation View (Shortcut: 1)"
               aria-label="Conversation View (1)"
-              className={`px-2.5 py-1 rounded text-xs font-medium transition-all flex items-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05252] ${
+              className={`px-2.5 py-1 rounded text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] ${
                 centerView === 'conversation'
-                  ? 'bg-[#292C2F] text-[#F0F0ED] font-bold shadow-xs'
-                  : 'text-[#F0F0ED]/60 hover:text-[#F0F0ED]'
+                  ? 'bg-[#1E1E24] text-[#F4F4F5] font-semibold'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
               }`}
             >
               <span>Conversation</span>
             </button>
             <button
+              type="button"
               onClick={() => setCenterView('context')}
               title="Context Vault (Shortcut: 2)"
               aria-label="Context Vault (2)"
-              className={`px-2.5 py-1 rounded text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05252] ${
+              className={`px-2.5 py-1 rounded text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] ${
                 centerView === 'context'
-                  ? 'bg-[#292C2F] text-[#F0F0ED] font-bold shadow-xs'
-                  : 'text-[#F0F0ED]/60 hover:text-[#F0F0ED]'
+                  ? 'bg-[#1E1E24] text-[#F4F4F5] font-semibold'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
               }`}
             >
               <BookOpen size={12} />
-              <span className="hidden xs:inline">Context Vault</span>
-              <span className="xs:hidden">Vault</span>
+              <span>Vault</span>
               {unresolvedConflictsCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-[#E05252] text-[#F0F0ED] font-bold">
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-[#F59E0B]/[0.16] text-[#F59E0B] font-semibold tabular-nums">
                   {unresolvedConflictsCount}
                 </span>
               )}
             </button>
             <button
+              type="button"
               onClick={() => setCenterView('timeline')}
               title="Unified Timeline (Shortcut: 3)"
               aria-label="Unified Timeline (3)"
-              className={`px-2.5 py-1 rounded text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05252] ${
+              className={`px-2.5 py-1 rounded text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] ${
                 centerView === 'timeline'
-                  ? 'bg-[#292C2F] text-[#F0F0ED] font-bold shadow-xs'
-                  : 'text-[#F0F0ED]/60 hover:text-[#F0F0ED]'
+                  ? 'bg-[#1E1E24] text-[#F4F4F5] font-semibold'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
               }`}
             >
-              <Clock size={12} className={centerView === 'timeline' ? 'text-[#E05252]' : ''} />
+              <Clock size={12} className={centerView === 'timeline' ? 'text-[#FF6E42]' : ''} />
               <span>Timeline</span>
             </button>
           </div>
 
-          {/* Right Cluster: Work Area Toggles, Focus Mode & Utilities */}
+          {/* Right Cluster: Pane Toggles, Focus, and Single Overflow Utilities Menu */}
           <div className="flex items-center gap-1.5 shrink-0">
-            {/* Activity Toggle */}
             <button
+              type="button"
               ref={activityToggleBtnRef}
               onClick={() => {
                 if (isCompact || isFocusMode) {
@@ -705,18 +784,18 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
               }}
               title="Toggle ChatGPT Planner / Activity"
               aria-label="Toggle ChatGPT Planner / Activity (Ctrl+B)"
-              className={`px-2 py-1 rounded text-xs font-medium flex items-center gap-1 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05252] ${
+              className={`px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] ${
                 (isCompact || isFocusMode ? compactDrawer === 'activity' : showLeftActivity)
-                  ? 'bg-[#292C2F] text-[#F0F0ED] font-bold'
-                  : 'bg-[#000000] text-[#F0F0ED]/60 border border-[#F0F0ED]/10 hover:text-[#F0F0ED]'
+                  ? 'bg-[#1E1E24] text-[#F4F4F5] border-white/[0.11]'
+                  : 'bg-[#16161A] text-[#A1A1AA] border-white/[0.06] hover:text-[#F4F4F5] hover:bg-[#1E1E24]'
               }`}
             >
               <Compass size={12} />
               <span className="hidden sm:inline">Activity</span>
             </button>
 
-            {/* Execution Toggle */}
             <button
+              type="button"
               ref={executionToggleBtnRef}
               onClick={() => {
                 if (isCompact || isFocusMode) {
@@ -727,137 +806,213 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
               }}
               title="Toggle Antigravity Worker / Execution"
               aria-label="Toggle Antigravity Worker / Execution"
-              className={`px-2 py-1 rounded text-xs font-medium flex items-center gap-1 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05252] ${
+              className={`px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] ${
                 (isCompact || isFocusMode ? compactDrawer === 'execution' : showRightExecution)
-                  ? 'bg-[#292C2F] text-[#F0F0ED] font-bold'
-                  : 'bg-[#000000] text-[#F0F0ED]/60 border border-[#F0F0ED]/10 hover:text-[#F0F0ED]'
+                  ? 'bg-[#1E1E24] text-[#F4F4F5] border-white/[0.11]'
+                  : 'bg-[#16161A] text-[#A1A1AA] border-white/[0.06] hover:text-[#F4F4F5] hover:bg-[#1E1E24]'
               }`}
             >
               <Sparkles size={12} />
               <span className="hidden sm:inline">Execution</span>
             </button>
 
-            {/* Focus Mode Toggle */}
             <button
+              type="button"
               onClick={toggleFocusMode}
               title={isFocusMode ? 'Exit Focus Mode' : 'Focus Mode: Maximize Central Workspace'}
               aria-label="Toggle Focus Mode"
-              className={`px-2 py-1 rounded text-xs font-medium flex items-center gap-1 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05252] ${
+              className={`px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] ${
                 isFocusMode
-                  ? 'bg-[#E05252] text-[#F0F0ED] font-bold shadow-xs'
-                  : 'bg-[#000000] text-[#F0F0ED]/60 border border-[#F0F0ED]/10 hover:text-[#F0F0ED]'
+                  ? 'bg-[#FF6E42] text-[#09090B] border-[#FF6E42] font-semibold'
+                  : 'bg-[#16161A] text-[#A1A1AA] border-white/[0.06] hover:text-[#F4F4F5] hover:bg-[#1E1E24]'
               }`}
             >
               {isFocusMode ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
               <span className="hidden md:inline">{isFocusMode ? 'Focus Active' : 'Focus'}</span>
             </button>
 
-            {/* Keyboard Shortcuts Reference Button */}
-            <button
-              ref={shortcutsBtnRef}
-              onClick={() => setShowShortcutsModal(true)}
-              title="Keyboard Shortcuts Reference (?)"
-              aria-label="Keyboard Shortcuts Reference (?)"
-              className="px-2 py-1 rounded text-xs font-medium flex items-center gap-1 transition-all bg-[#000000] text-[#F0F0ED]/80 border border-[#F0F0ED]/10 hover:text-[#F0F0ED] hover:border-[#F0F0ED]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05252] cursor-pointer font-mono"
-            >
-              <Keyboard size={13} className="text-[#E05252]" />
-              <span className="hidden lg:inline text-[10px] text-[#F0F0ED]/60">?</span>
-            </button>
+            {/* Single Consolidated Overflow / Utilities Menu */}
+            <div className="relative" ref={utilitiesMenuRef}>
+              <button
+                type="button"
+                ref={utilitiesBtnRef}
+                onClick={() => setShowUtilitiesMenu((prev) => !prev)}
+                data-testid="workspace-utilities-btn"
+                title="Workspace Utilities (Diagnostic, Bridge Info, Refresh)"
+                aria-label="Workspace Utilities"
+                aria-expanded={showUtilitiesMenu}
+                className={`p-1.5 rounded-md text-xs font-medium flex items-center gap-1 transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] cursor-pointer ${
+                  showUtilitiesMenu || showDiagnostic
+                    ? 'bg-[#1E1E24] text-[#F4F4F5] border-white/[0.11]'
+                    : 'bg-[#16161A] text-[#A1A1AA] border-white/[0.06] hover:text-[#F4F4F5] hover:bg-[#1E1E24]'
+                }`}
+              >
+                <MoreHorizontal size={14} />
+              </button>
 
-            {/* Diagnostic Button */}
-            <button
-              onClick={() => setShowDiagnostic((v) => !v)}
-              title="Toggle Directory Access Diagnostic"
-              aria-label="Toggle Directory Access Diagnostic"
-              className={`px-2 py-1 rounded text-xs font-medium flex items-center gap-1 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05252] ${
-                showDiagnostic
-                  ? 'bg-[#292C2F] text-[#F0F0ED] font-bold'
-                  : 'bg-[#000000] text-[#F0F0ED]/60 border border-[#F0F0ED]/10 hover:text-[#F0F0ED]'
-              }`}
-            >
-              <ShieldCheck size={12} />
-              <span className="hidden md:inline">Diagnostic</span>
-            </button>
+              {showUtilitiesMenu && (
+                <div
+                  role="menu"
+                  data-testid="workspace-utilities-menu"
+                  className="absolute right-0 mt-1.5 w-60 rounded-lg bg-[#16161A] border border-white/[0.11] shadow-xl py-1 z-50 text-xs"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowDiagnostic((v) => !v);
+                      setShowUtilitiesMenu(false);
+                    }}
+                    title="Toggle Directory Access Diagnostic"
+                    className="w-full px-3 py-2 text-left text-[#F4F4F5] hover:bg-[#1E1E24] flex items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <ShieldCheck size={13} className="text-[#A1A1AA]" />
+                      <span>Diagnostic</span>
+                    </span>
+                    {showDiagnostic && (
+                      <span className="text-[10px] font-mono text-[#22C55E]">On</span>
+                    )}
+                  </button>
 
-            {/* Reliability Modal Button */}
-            <button
-              ref={reliabilityBtnRef}
-              onClick={() => setShowReliabilityModal(true)}
-              title="Runtime Reliability & Recovery Diagnostics"
-              aria-label="Runtime Reliability and Recovery Diagnostics"
-              className="p-1.5 rounded text-xs font-medium flex items-center transition-all bg-[#000000] text-[#F0F0ED]/80 border border-[#F0F0ED]/10 hover:text-[#F0F0ED] hover:border-[#F0F0ED]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05252] cursor-pointer"
-            >
-              <Wrench size={12} className="text-[#E05252]" />
-            </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowDiagnostic(true);
+                      setShowUtilitiesMenu(false);
+                    }}
+                    className="w-full px-3 py-2 text-left text-[#F4F4F5] hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
+                  >
+                    <Radio size={13} className="text-[#A1A1AA]" />
+                    <span>Bridge Info</span>
+                  </button>
 
-            {/* Security Modal Button */}
-            <button
-              ref={securityBtnRef}
-              onClick={() => setShowSecurityModal(true)}
-              title="Security Boundaries & Threat Policy"
-              aria-label="Security Boundaries and Threat Policy"
-              className="p-1.5 rounded text-xs font-medium flex items-center transition-all bg-[#000000] text-[#F0F0ED]/80 border border-[#F0F0ED]/10 hover:text-[#F0F0ED] hover:border-[#F0F0ED]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05252] cursor-pointer"
-            >
-              <ShieldAlert size={12} className="text-[#E05252]" />
-            </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowReliabilityModal(true);
+                      setShowUtilitiesMenu(false);
+                    }}
+                    title="Runtime Reliability & Recovery Diagnostics"
+                    className="w-full px-3 py-2 text-left text-[#F4F4F5] hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
+                  >
+                    <Wrench size={13} className="text-[#A1A1AA]" />
+                    <span>Runtime Reliability</span>
+                  </button>
 
-            {/* Refresh Button */}
-            <button
-              onClick={loadWorkspaceData}
-              title="Refresh Workspace Data"
-              aria-label="Refresh Workspace Data"
-              className="p-1.5 rounded bg-[#000000] border border-[#F0F0ED]/10 text-[#F0F0ED]/70 hover:text-[#F0F0ED] hover:bg-[#292C2F]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05252] transition-all text-xs cursor-pointer"
-            >
-              <RefreshCw size={12} />
-            </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowSecurityModal(true);
+                      setShowUtilitiesMenu(false);
+                    }}
+                    title="Security Boundaries & Threat Policy"
+                    className="w-full px-3 py-2 text-left text-[#F4F4F5] hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
+                  >
+                    <ShieldAlert size={13} className="text-[#A1A1AA]" />
+                    <span>Security Policy</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowShortcutsModal(true);
+                      setShowUtilitiesMenu(false);
+                    }}
+                    title="Keyboard Shortcuts Reference (?)"
+                    className="w-full px-3 py-2 text-left text-[#F4F4F5] hover:bg-[#1E1E24] flex items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Keyboard size={13} className="text-[#A1A1AA]" />
+                      <span>Keyboard Shortcuts</span>
+                    </span>
+                    <kbd className="text-[10px] font-mono text-[#71717A]">?</kbd>
+                  </button>
+
+                  <div className="my-1 border-t border-white/[0.06]" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      loadWorkspaceData();
+                      setShowUtilitiesMenu(false);
+                    }}
+                    title="Refresh Workspace Data"
+                    className="w-full px-3 py-2 text-left text-[#F4F4F5] hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
+                  >
+                    <RefreshCw size={13} className="text-[#A1A1AA]" />
+                    <span>Refresh</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
         {/* Diagnostic Banner if active or warning */}
         {(showDiagnostic || (selectedProject && !selectedProject.repositoryPath)) && (
-          <div className="p-3 border-b border-[#F0F0ED]/10 bg-[#000000] shrink-0 overflow-x-auto">
-            <DirectoryAccessDiagnostic
-              project={selectedProject}
-              bridgeStatus={bridgeStatus}
-            />
+          <div className="p-3 border-b border-white/[0.06] bg-[#111113] shrink-0 overflow-x-auto">
+            <DirectoryAccessDiagnostic project={selectedProject} bridgeStatus={bridgeStatus} />
           </div>
         )}
 
         {/* Focus Mode Banner */}
         {isFocusMode && (
-          <div className="px-3 py-1.5 bg-[#292C2F]/30 border-b border-[#292C2F]/40 flex items-center justify-between text-xs text-[#F0F0ED] shrink-0">
+          <div className="px-4 py-1.5 bg-[#16161A] border-b border-white/[0.06] flex items-center justify-between text-xs text-[#F4F4F5] shrink-0">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-[#E05252] animate-pulse shrink-0" />
-              <span className="font-semibold text-xs text-[#F0F0ED] shrink-0">Focus Mode Active</span>
-              <span className="text-[#F0F0ED]/60 truncate hidden sm:inline">
-                — 100% workspace prioritized for {centerView === 'conversation' ? 'Conversation' : centerView === 'context' ? 'Context Vault' : 'Timeline'}
+              <span className="w-2 h-2 rounded-full bg-[#FF6E42] shrink-0" />
+              <span className="font-semibold text-xs text-[#F4F4F5] shrink-0">
+                Focus Mode Active
+              </span>
+              <span className="text-[#A1A1AA] truncate hidden sm:inline">
+                — 100% workspace prioritized for{' '}
+                {centerView === 'conversation'
+                  ? 'Conversation'
+                  : centerView === 'context'
+                  ? 'Context Vault'
+                  : 'Timeline'}
               </span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <button
-                onClick={() => setCompactDrawer(compactDrawer === 'projects' ? 'none' : 'projects')}
-                className="px-2 py-0.5 rounded text-[11px] bg-[#1B1D1F] hover:bg-[#292C2F] text-[#F0F0ED] flex items-center gap-1 cursor-pointer border border-[#F0F0ED]/10"
+                type="button"
+                onClick={() =>
+                  setCompactDrawer(compactDrawer === 'projects' ? 'none' : 'projects')
+                }
+                className="px-2 py-0.5 rounded text-[11px] bg-[#1E1E24] hover:bg-[#27272F] text-[#F4F4F5] flex items-center gap-1 cursor-pointer border border-white/[0.06]"
               >
-                <FolderGit2 size={11} className="text-[#E05252]" />
+                <FolderGit2 size={11} className="text-[#A1A1AA]" />
                 <span>Projects</span>
               </button>
               <button
-                onClick={() => setCompactDrawer(compactDrawer === 'activity' ? 'none' : 'activity')}
-                className="px-2 py-0.5 rounded text-[11px] bg-[#1B1D1F] hover:bg-[#292C2F] text-[#F0F0ED] flex items-center gap-1 cursor-pointer border border-[#F0F0ED]/10"
+                type="button"
+                onClick={() =>
+                  setCompactDrawer(compactDrawer === 'activity' ? 'none' : 'activity')
+                }
+                className="px-2 py-0.5 rounded text-[11px] bg-[#1E1E24] hover:bg-[#27272F] text-[#F4F4F5] flex items-center gap-1 cursor-pointer border border-white/[0.06]"
               >
                 <Compass size={11} />
                 <span>Activity</span>
               </button>
               <button
-                onClick={() => setCompactDrawer(compactDrawer === 'execution' ? 'none' : 'execution')}
-                className="px-2 py-0.5 rounded text-[11px] bg-[#1B1D1F] hover:bg-[#292C2F] text-[#F0F0ED] flex items-center gap-1 cursor-pointer border border-[#F0F0ED]/10"
+                type="button"
+                onClick={() =>
+                  setCompactDrawer(compactDrawer === 'execution' ? 'none' : 'execution')
+                }
+                className="px-2 py-0.5 rounded text-[11px] bg-[#1E1E24] hover:bg-[#27272F] text-[#F4F4F5] flex items-center gap-1 cursor-pointer border border-white/[0.06]"
               >
                 <Sparkles size={11} />
                 <span>Execution</span>
               </button>
               <button
+                type="button"
                 onClick={toggleFocusMode}
-                className="px-2.5 py-0.5 rounded text-[11px] bg-[#E05252] text-[#F0F0ED] font-bold hover:bg-[#E05252]/90 flex items-center gap-1 ml-1 cursor-pointer shadow-xs"
+                className="px-2.5 py-0.5 rounded text-[11px] bg-[#FF6E42] text-[#09090B] font-semibold hover:bg-[#ff825c] flex items-center gap-1 ml-1 cursor-pointer"
               >
                 <Minimize2 size={11} />
                 <span>Exit</span>
@@ -866,9 +1021,8 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
           </div>
         )}
 
-        {/* 3 Work Areas / Main Collaboration Canvas */}
-        <div className="flex-1 flex overflow-hidden p-2 sm:p-3 gap-2 sm:gap-3 relative">
-          {/* Backdrop for compact/focus slide-over drawers */}
+        {/* Full-Bleed 3-Pane Split Layout Separated by 1px Hairline Dividers */}
+        <div className="flex-1 flex overflow-hidden p-0 gap-0 relative">
           {(isCompact || isFocusMode) && compactDrawer !== 'none' && (
             <div
               className="absolute inset-0 z-30 bg-black/60 backdrop-blur-xs transition-opacity duration-200"
@@ -876,29 +1030,40 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
             />
           )}
 
-          {/* Left Panel: ChatGPT Planner & Activity */}
+          {/* Left Rail: ChatGPT Planner & Activity */}
           <div
             aria-hidden={isCompact || isFocusMode ? compactDrawer !== 'activity' : !showLeftActivity}
-            inert={(isCompact || isFocusMode ? compactDrawer !== 'activity' : !showLeftActivity) ? true : undefined}
+            inert={
+              (isCompact || isFocusMode ? compactDrawer !== 'activity' : !showLeftActivity)
+                ? true
+                : undefined
+            }
             className={
               isCompact || isFocusMode
-                ? `absolute inset-y-0 left-0 z-40 w-80 max-w-[85vw] bg-[#1B1D1F] border-r border-[#F0F0ED]/15 shadow-2xl flex flex-col transition-transform duration-200 ease-out ${
-                    compactDrawer === 'activity' ? 'translate-x-0' : '-translate-x-full pointer-events-none'
+                ? `absolute inset-y-0 left-0 z-40 w-80 max-w-[85vw] bg-[#111113] border-r border-white/[0.06] shadow-2xl flex flex-col transition-transform duration-200 ease-out ${
+                    compactDrawer === 'activity'
+                      ? 'translate-x-0'
+                      : '-translate-x-full pointer-events-none'
                   }`
                 : `shrink-0 h-full transition-all duration-200 overflow-hidden ${
-                    showLeftActivity ? 'w-72 2xl:w-80 opacity-100' : 'w-0 opacity-0 pointer-events-none'
+                    showLeftActivity
+                      ? 'w-72 2xl:w-80 opacity-100 border-r border-white/[0.06]'
+                      : 'w-0 opacity-0 pointer-events-none'
                   }`
             }
           >
             {(isCompact || isFocusMode) && (
-              <div className="flex items-center justify-between px-3 py-2 border-b border-[#F0F0ED]/10 bg-[#000000]">
+              <div className="flex items-center justify-between px-3 py-2 border-b border-white/[0.06] bg-[#111113]">
                 <div className="flex items-center gap-2">
-                  <Compass size={14} className="text-[#292C2F]" />
-                  <span className="text-xs font-mono font-bold text-[#F0F0ED]">ChatGPT Planner / Activity</span>
+                  <Compass size={14} className="text-[#A1A1AA]" />
+                  <span className="text-xs font-mono font-semibold text-[#F4F4F5]">
+                    ChatGPT Planner / Activity
+                  </span>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setCompactDrawer('none')}
-                  className="p-1 rounded text-[#F0F0ED]/60 hover:text-[#F0F0ED] hover:bg-[#F0F0ED]/10 text-xs cursor-pointer"
+                  className="p-1 rounded text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] text-xs cursor-pointer"
                   title="Close Drawer"
                 >
                   <X size={14} />
@@ -906,15 +1071,12 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
               </div>
             )}
             <div className="flex-1 overflow-hidden h-full">
-              <ChatGptActivityPanel
-                session={selectedSession}
-                onRefresh={loadWorkspaceData}
-              />
+              <ChatGptActivityPanel session={selectedSession} onRefresh={loadWorkspaceData} />
             </div>
           </div>
 
-          {/* Center Panel: Canonical Shared Conversation or Context Vault or Unified Timeline */}
-          <div className="flex-1 h-full min-w-0 flex flex-col overflow-hidden">
+          {/* Center Pane: Canonical Shared Conversation / Vault / Unified Timeline */}
+          <div className="flex-1 h-full min-w-0 flex flex-col overflow-hidden bg-[#09090B]">
             {centerView === 'conversation' ? (
               <SharedConversationPanel
                 project={selectedProject}
@@ -944,29 +1106,42 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
             )}
           </div>
 
-          {/* Right Panel: Antigravity Execution Worker */}
+          {/* Right Rail: Antigravity Execution Worker */}
           <div
-            aria-hidden={isCompact || isFocusMode ? compactDrawer !== 'execution' : !showRightExecution}
-            inert={(isCompact || isFocusMode ? compactDrawer !== 'execution' : !showRightExecution) ? true : undefined}
+            aria-hidden={
+              isCompact || isFocusMode ? compactDrawer !== 'execution' : !showRightExecution
+            }
+            inert={
+              (isCompact || isFocusMode ? compactDrawer !== 'execution' : !showRightExecution)
+                ? true
+                : undefined
+            }
             className={
               isCompact || isFocusMode
-                ? `absolute inset-y-0 right-0 z-40 w-84 max-w-[90vw] bg-[#1B1D1F] border-l border-[#F0F0ED]/15 shadow-2xl flex flex-col transition-transform duration-200 ease-out ${
-                    compactDrawer === 'execution' ? 'translate-x-0' : 'translate-x-full pointer-events-none'
+                ? `absolute inset-y-0 right-0 z-40 w-84 max-w-[90vw] bg-[#111113] border-l border-white/[0.06] shadow-2xl flex flex-col transition-transform duration-200 ease-out ${
+                    compactDrawer === 'execution'
+                      ? 'translate-x-0'
+                      : 'translate-x-full pointer-events-none'
                   }`
                 : `shrink-0 h-full transition-all duration-200 overflow-hidden ${
-                    showRightExecution ? 'w-72 2xl:w-80 opacity-100' : 'w-0 opacity-0 pointer-events-none'
+                    showRightExecution
+                      ? 'w-72 2xl:w-80 opacity-100 border-l border-white/[0.06]'
+                      : 'w-0 opacity-0 pointer-events-none'
                   }`
             }
           >
             {(isCompact || isFocusMode) && (
-              <div className="flex items-center justify-between px-3 py-2 border-b border-[#F0F0ED]/10 bg-[#000000]">
+              <div className="flex items-center justify-between px-3 py-2 border-b border-white/[0.06] bg-[#111113]">
                 <div className="flex items-center gap-2">
-                  <Sparkles size={14} className="text-[#E05252]" />
-                  <span className="text-xs font-mono font-bold text-[#F0F0ED]">Antigravity Worker / Execution</span>
+                  <Sparkles size={14} className="text-[#FF6E42]" />
+                  <span className="text-xs font-mono font-semibold text-[#F4F4F5]">
+                    Antigravity Worker / Execution
+                  </span>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setCompactDrawer('none')}
-                  className="p-1 rounded text-[#F0F0ED]/60 hover:text-[#F0F0ED] hover:bg-[#F0F0ED]/10 text-xs cursor-pointer"
+                  className="p-1 rounded text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] text-xs cursor-pointer"
                   title="Close Drawer"
                 >
                   <X size={14} />
@@ -997,39 +1172,43 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <form
             onSubmit={handleCreateProject}
-            className="w-full max-w-md bg-[#1B1D1F] border border-[#F0F0ED]/10 rounded-xl p-5 space-y-4 shadow-2xl"
+            className="w-full max-w-md bg-[#111113] border border-white/[0.11] rounded-xl p-5 space-y-4 shadow-2xl"
           >
             <div className="flex items-center gap-2">
-              <FolderGit2 size={18} className="text-[#E05252]" />
-              <h3 className="text-sm font-bold text-[#F0F0ED]">Create New Project</h3>
+              <FolderGit2 size={18} className="text-[#FF6E42]" />
+              <h3 className="text-sm font-semibold text-[#F4F4F5]">Create New Project</h3>
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-mono text-[#F0F0ED]/70 uppercase">Project Name</label>
+              <label className="text-[11px] font-mono text-[#A1A1AA] uppercase">
+                Project Name
+              </label>
               <input
                 type="text"
                 required
                 value={modalProjectName}
                 onChange={(e) => setModalProjectName(e.target.value)}
                 placeholder="e.g. My Next.js Web App"
-                className="w-full bg-[#000000] border border-[#F0F0ED]/10 rounded-lg px-3 py-2 text-xs text-[#F0F0ED] focus:outline-none focus:border-[#292C2F]"
+                className="w-full bg-[#16161A] border border-white/[0.11] rounded-lg px-3 py-2 text-xs text-[#F4F4F5] focus:outline-none focus:border-[#FF6E42]"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-mono text-[#F0F0ED]/70 uppercase">Repository Path</label>
+              <label className="text-[11px] font-mono text-[#A1A1AA] uppercase">
+                Repository Path
+              </label>
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={modalRepoPath}
                   onChange={(e) => setModalRepoPath(e.target.value)}
                   placeholder="/home/user/projects/my-app"
-                  className="flex-1 bg-[#000000] border border-[#F0F0ED]/10 rounded-lg px-3 py-2 text-xs text-[#F0F0ED] focus:outline-none focus:border-[#292C2F]"
+                  className="flex-1 bg-[#16161A] border border-white/[0.11] rounded-lg px-3 py-2 text-xs text-[#F4F4F5] focus:outline-none focus:border-[#FF6E42]"
                 />
                 <button
                   type="button"
                   onClick={handleSelectDirectory}
-                  className="px-3 py-2 bg-[#000000] hover:bg-[#292C2F]/30 text-[#F0F0ED] border border-[#F0F0ED]/10 rounded-lg text-xs cursor-pointer"
+                  className="px-3 py-2 bg-[#16161A] hover:bg-[#1E1E24] text-[#F4F4F5] border border-white/[0.11] rounded-lg text-xs cursor-pointer"
                 >
                   Browse
                 </button>
@@ -1040,13 +1219,13 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => setShowNewProjectModal(false)}
-                className="px-3 py-1.5 rounded-lg bg-[#000000] text-[#F0F0ED]/70 hover:text-[#F0F0ED] text-xs cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[#16161A] text-[#A1A1AA] hover:text-[#F4F4F5] text-xs cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 rounded-lg bg-[#292C2F] text-[#F0F0ED] font-bold text-xs cursor-pointer"
+                className="px-4 py-1.5 rounded-lg bg-[#FF6E42] hover:bg-[#ff825c] text-[#09090B] font-semibold text-xs cursor-pointer"
               >
                 Create Project
               </button>
@@ -1060,24 +1239,26 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <form
             onSubmit={handleCreateSession}
-            className="w-full max-w-md bg-[#1B1D1F] border border-[#F0F0ED]/10 rounded-xl p-5 space-y-4 shadow-2xl"
+            className="w-full max-w-md bg-[#111113] border border-white/[0.11] rounded-xl p-5 space-y-4 shadow-2xl"
           >
             <div className="flex items-center gap-2">
-              <Plus size={18} className="text-[#E05252]" />
-              <h3 className="text-sm font-bold text-[#F0F0ED]">
+              <Plus size={18} className="text-[#FF6E42]" />
+              <h3 className="text-sm font-semibold text-[#F4F4F5]">
                 New Session in {targetProjectForSession.name}
               </h3>
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-mono text-[#F0F0ED]/70 uppercase">Session Title</label>
+              <label className="text-[11px] font-mono text-[#A1A1AA] uppercase">
+                Session Title
+              </label>
               <input
                 type="text"
                 required
                 value={modalSessionTitle}
                 onChange={(e) => setModalSessionTitle(e.target.value)}
                 placeholder="e.g. Implement user auth flow"
-                className="w-full bg-[#000000] border border-[#F0F0ED]/10 rounded-lg px-3 py-2 text-xs text-[#F0F0ED] focus:outline-none focus:border-[#292C2F]"
+                className="w-full bg-[#16161A] border border-white/[0.11] rounded-lg px-3 py-2 text-xs text-[#F4F4F5] focus:outline-none focus:border-[#FF6E42]"
               />
             </div>
 
@@ -1085,13 +1266,13 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => setShowNewSessionModal(false)}
-                className="px-3 py-1.5 rounded-lg bg-[#000000] text-[#F0F0ED]/70 hover:text-[#F0F0ED] text-xs cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[#16161A] text-[#A1A1AA] hover:text-[#F4F4F5] text-xs cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 rounded-lg bg-[#292C2F] text-[#F0F0ED] font-bold text-xs cursor-pointer"
+                className="px-4 py-1.5 rounded-lg bg-[#FF6E42] hover:bg-[#ff825c] text-[#09090B] font-semibold text-xs cursor-pointer"
               >
                 Create Session
               </button>
@@ -1103,13 +1284,19 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
       {/* Reliability Diagnostics Modal */}
       <ReliabilityModal
         isOpen={showReliabilityModal}
-        onClose={() => setShowReliabilityModal(false)}
+        onClose={() => {
+          setShowReliabilityModal(false);
+          utilitiesBtnRef.current?.focus();
+        }}
       />
 
       {/* Security Diagnostics & Trust Policy Modal */}
       <SecurityModal
         isOpen={showSecurityModal}
-        onClose={() => setShowSecurityModal(false)}
+        onClose={() => {
+          setShowSecurityModal(false);
+          utilitiesBtnRef.current?.focus();
+        }}
         project={selectedProject}
         onProjectUpdated={(updated) => {
           setSelectedProject(updated);
@@ -1122,15 +1309,12 @@ export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
         isOpen={showShortcutsModal}
         onClose={() => {
           setShowShortcutsModal(false);
-          shortcutsBtnRef.current?.focus();
+          utilitiesBtnRef.current?.focus();
         }}
       />
 
       {/* Persistent Floating Undo Notification Banner */}
-      <UndoNotificationBanner
-        pendingActions={pendingActions}
-        onUndo={undoAction}
-      />
+      <UndoNotificationBanner pendingActions={pendingActions} onUndo={undoAction} />
     </div>
   );
 };

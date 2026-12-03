@@ -15,7 +15,7 @@ import { deriveBridgeHealth, useSystemStatus } from '../../hooks/useSystemStatus
 import { FolderGit2, RefreshCw, Terminal } from 'lucide-react';
 
 export const BridgeManager: React.FC = () => {
-  const { setBridgeStatus, setTrackedSessionId } = useSystemStatus();
+  const { setBridgeStatus, setTrackedSessionId } = useSystemStatus({ passive: true });
   const [projects, setProjects] = useState<Project[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);

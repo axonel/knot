@@ -301,11 +301,11 @@ describe('P0 Responsive Desktop Layout Redesign (Hyprland / Omarchy Linux)', () 
 
       await waitFor(() => {
         expect(screen.getByText('Conversation')).toBeInTheDocument();
-        expect(screen.getByText('Context Vault')).toBeInTheDocument();
+        expect(screen.getByText('Vault')).toBeInTheDocument();
         expect(screen.getByText('Timeline')).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByText('Context Vault'));
+      fireEvent.click(screen.getByText('Vault'));
       await waitFor(() => {
         expect(screen.getByText(/Project Context Vault/i)).toBeInTheDocument();
       });

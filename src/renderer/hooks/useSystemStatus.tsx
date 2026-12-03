@@ -558,8 +558,8 @@ export const SystemStatusProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 };
 
-export function useSystemStatus(): SystemStatusContextValue {
+export function useSystemStatus(options?: { passive?: boolean }): SystemStatusContextValue {
   const ctx = useContext(SystemStatusContext);
-  const fallback = useSystemStatusStore(ctx === null);
+  const fallback = useSystemStatusStore(ctx === null && !options?.passive);
   return ctx ?? fallback;
 }

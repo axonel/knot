@@ -66,26 +66,28 @@ export const WorkspaceSidebarTree: React.FC<WorkspaceSidebarTreeProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#1B1D1F] border-r border-[#292C2F] p-3 space-y-3 select-none">
+    <div className="flex flex-col h-full bg-[#111113] p-3 space-y-3 select-none">
       {/* Header & Quick Create */}
-      <div className="flex items-center justify-between pb-2 border-b border-[#292C2F]">
-        <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#A5A5A0]">
-          Projects & Sessions
+      <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.06]">
+        <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#71717A]">
+          Projects &amp; Sessions
         </span>
         <div className="flex items-center gap-1">
           <button
+            type="button"
             onClick={onCreateProject}
             title="Create New Project"
-            className="px-2 py-1 rounded bg-[#292C2F] hover:bg-[#E05252] text-[#F0F0ED] transition-all text-xs flex items-center gap-1 cursor-pointer border border-[#292C2F]"
+            className="px-2 py-1 rounded bg-[#16161A] hover:bg-[#1E1E24] text-[#F4F4F5] transition-colors text-xs flex items-center gap-1 cursor-pointer border border-white/[0.06]"
           >
             <Plus size={12} />
             <span className="text-[10px] font-mono pr-0.5">Project</span>
           </button>
           {onCollapse && (
             <button
+              type="button"
               onClick={onCollapse}
               title="Collapse Projects Panel"
-              className="p-1 rounded text-[#A5A5A0] hover:text-[#F0F0ED] hover:bg-[#292C2F] transition-all cursor-pointer"
+              className="p-1 rounded text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors cursor-pointer"
             >
               <ChevronLeft size={14} />
             </button>
@@ -96,11 +98,12 @@ export const WorkspaceSidebarTree: React.FC<WorkspaceSidebarTreeProps> = ({
       {/* Projects List */}
       <div className="flex-1 overflow-y-auto space-y-2">
         {projects.length === 0 ? (
-          <div className="text-center py-6 text-[#A5A5A0]/60 text-xs">
+          <div className="text-center py-6 text-[#71717A] text-xs">
             <p>No projects yet.</p>
             <button
+              type="button"
               onClick={onCreateProject}
-              className="mt-2 px-2.5 py-1 rounded bg-[#292C2F] hover:bg-[#E05252] text-[#F0F0ED] text-xs font-medium border border-[#292C2F] transition-colors"
+              className="mt-2 px-2.5 py-1 rounded bg-[#16161A] hover:bg-[#1E1E24] text-[#F4F4F5] text-xs font-medium border border-white/[0.11] transition-colors cursor-pointer"
             >
               Create First Project
             </button>
@@ -115,30 +118,34 @@ export const WorkspaceSidebarTree: React.FC<WorkspaceSidebarTreeProps> = ({
               <div key={project.id} className="space-y-1">
                 {/* Project Item */}
                 <div
-                  className={`flex items-center justify-between px-2 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
+                  className={`flex items-center justify-between px-2 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${
                     isSelected
-                      ? 'bg-[#292C2F] text-[#F0F0ED] border border-[#292C2F]'
-                      : 'text-[#A5A5A0] hover:bg-[#292C2F]/50 hover:text-[#F0F0ED]'
+                      ? 'bg-[#1E1E24] text-[#F4F4F5]'
+                      : 'text-[#A1A1AA] hover:bg-[#16161A] hover:text-[#F4F4F5]'
                   }`}
                   onClick={() => toggleExpand(project.id)}
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
                     {isExpanded ? (
-                      <ChevronDown size={14} className="text-[#E05252] shrink-0" />
+                      <ChevronDown size={14} className="text-[#A1A1AA] shrink-0" />
                     ) : (
-                      <ChevronRight size={14} className="text-[#A5A5A0]/60 shrink-0" />
+                      <ChevronRight size={14} className="text-[#71717A] shrink-0" />
                     )}
-                    <FolderGit2 size={14} className="text-[#E05252] shrink-0" />
+                    <FolderGit2
+                      size={14}
+                      className={isSelected ? 'text-[#FF6E42] shrink-0' : 'text-[#A1A1AA] shrink-0'}
+                    />
                     <span className="truncate">{project.name}</span>
                   </div>
 
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onCreateSession(project);
                     }}
                     title="Add session to project"
-                    className="p-1 rounded hover:bg-[#000000] text-[#A5A5A0] hover:text-[#F0F0ED] transition-all"
+                    className="p-1 rounded hover:bg-[#1E1E24] text-[#71717A] hover:text-[#F4F4F5] transition-colors cursor-pointer"
                   >
                     <Plus size={12} />
                   </button>
@@ -146,9 +153,9 @@ export const WorkspaceSidebarTree: React.FC<WorkspaceSidebarTreeProps> = ({
 
                 {/* Sessions Sub-Tree */}
                 {isExpanded && (
-                  <div className="pl-4 space-y-0.5 border-l border-[#292C2F] ml-2">
+                  <div className="pl-3 space-y-0.5 border-l border-white/[0.06] ml-2.5">
                     {sessions.length === 0 ? (
-                      <div className="py-1 px-2 text-[10px] text-[#A5A5A0]/50 italic">
+                      <div className="py-1 px-2 text-[11px] text-[#71717A] italic">
                         No sessions yet.
                       </div>
                     ) : (
@@ -163,10 +170,10 @@ export const WorkspaceSidebarTree: React.FC<WorkspaceSidebarTreeProps> = ({
                           <div
                             key={session.id}
                             onClick={() => onSelectSession(project, session)}
-                            className={`flex items-center justify-between px-2 py-1.5 rounded-lg text-xs cursor-pointer transition-all ${
+                            className={`flex items-center justify-between px-2 py-1.5 rounded-md text-xs cursor-pointer transition-colors ${
                               isSessionSelected
-                                ? 'bg-[#292C2F] text-[#F0F0ED] font-semibold border-l-2 border-[#E05252]'
-                                : 'text-[#A5A5A0] hover:bg-[#292C2F]/40 hover:text-[#F0F0ED]'
+                                ? 'bg-[#1E1E24] text-[#F4F4F5] font-medium border-l-2 border-[#FF6E42]'
+                                : 'text-[#A1A1AA] hover:bg-[#16161A] hover:text-[#F4F4F5]'
                             }`}
                           >
                             <div className="flex items-center gap-1.5 min-w-0">
@@ -177,11 +184,7 @@ export const WorkspaceSidebarTree: React.FC<WorkspaceSidebarTreeProps> = ({
                             {pendingTasks.length > 0 && (
                               <span
                                 title={`${pendingTasks.length} pending task(s)`}
-                                className={`inline-flex items-center gap-0.5 text-[9px] font-mono px-1.5 py-0.5 rounded-full font-bold ${
-                                  isSessionSelected
-                                    ? 'bg-[#E05252] text-[#F0F0ED]'
-                                    : 'bg-[#E05252]/20 text-[#E05252] border border-[#E05252]/40'
-                                }`}
+                                className="inline-flex items-center gap-0.5 text-[10px] font-mono px-1.5 py-0.5 rounded-full font-medium bg-[#F59E0B]/[0.12] text-[#F59E0B] border border-[#F59E0B]/20 tabular-nums shrink-0"
                               >
                                 <ListTodo size={9} />
                                 {pendingTasks.length}

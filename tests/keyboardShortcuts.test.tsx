@@ -296,7 +296,10 @@ describe('P1 Desktop Workspace Keyboard Ergonomics', () => {
     const activityDrawer = screen.getByText('ChatGPT Planner / Activity').closest('.absolute');
     expect(activityDrawer).toHaveClass('translate-x-0');
 
-    // Open Reliability modal while drawer is open
+    // Open Utilities menu then open Reliability modal while drawer is open
+    const utilitiesBtn = screen.getByTestId('workspace-utilities-btn');
+    fireEvent.click(utilitiesBtn);
+
     const reliabilityBtn = screen.getByTitle('Runtime Reliability & Recovery Diagnostics');
     fireEvent.click(reliabilityBtn);
 
@@ -358,7 +361,7 @@ describe('P1 Desktop Workspace Keyboard Ergonomics', () => {
     render(<CollaborationWorkspace />);
 
     await waitFor(() => {
-      expect(screen.getByTitle('Keyboard Shortcuts Reference (?)')).toBeInTheDocument();
+      expect(screen.getByTestId('workspace-utilities-btn')).toBeInTheDocument();
     });
 
     // Press '?' to open modal
@@ -453,18 +456,20 @@ describe('P1 Desktop Workspace Keyboard Ergonomics', () => {
     expect(mockApi.orchestration.approveTask).not.toHaveBeenCalled();
   });
 
-  it('9. Restores focus to the triggering element after closing modal overlay', async () => {
+  it('9. Restores focus to the triggering utilities button after closing modal overlay', async () => {
     render(<CollaborationWorkspace />);
 
     await waitFor(() => {
-      expect(screen.getByTitle('Keyboard Shortcuts Reference (?)')).toBeInTheDocument();
+      expect(screen.getByTestId('workspace-utilities-btn')).toBeInTheDocument();
     });
 
-    const triggerBtn = screen.getByTitle('Keyboard Shortcuts Reference (?)');
-    triggerBtn.focus();
-    expect(document.activeElement).toBe(triggerBtn);
+    const utilitiesBtn = screen.getByTestId('workspace-utilities-btn');
+    utilitiesBtn.focus();
+    expect(document.activeElement).toBe(utilitiesBtn);
 
-    // Click to open modal
+    // Open utilities menu and click Keyboard Shortcuts
+    fireEvent.click(utilitiesBtn);
+    const triggerBtn = screen.getByTitle('Keyboard Shortcuts Reference (?)');
     fireEvent.click(triggerBtn);
 
     await waitFor(() => {
@@ -479,8 +484,8 @@ describe('P1 Desktop Workspace Keyboard Ergonomics', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    // Focus restored to trigger button
-    expect(document.activeElement).toBe(triggerBtn);
+    // Focus restored to utilities trigger button
+    expect(document.activeElement).toBe(utilitiesBtn);
   });
 
   it('10. Preserves all mouse clicking interactions alongside keyboard navigation', async () => {

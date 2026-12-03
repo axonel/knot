@@ -11,7 +11,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import type { EventItem, Session } from '../../../shared/types.js';
-import { SpotlightCard } from '../ReactBits/index.js';
+import { MarkdownContent } from '../ui/MarkdownContent.js';
 
 interface ChatGptActivityPanelProps {
   session: Session | null;
@@ -73,37 +73,37 @@ export const ChatGptActivityPanel: React.FC<ChatGptActivityPanelProps> = ({ sess
     switch (category?.toLowerCase()) {
       case 'repo_inspection':
         return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#292C2F] text-[#F0F0ED] border border-[#292C2F]">
-            <Compass size={10} className="text-[#E05252]" /> Repo Inspection
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#1E1E24] text-[#F4F4F5] border border-white/[0.06] shrink-0">
+            <Compass size={10} className="text-[#A1A1AA]" /> Repo Inspection
           </span>
         );
       case 'code_review':
         return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#292C2F] text-[#E05252] border border-[#E05252]/30">
-            <FileCode2 size={10} className="text-[#E05252]" /> Code Review
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#1E1E24] text-[#F4F4F5] border border-white/[0.06] shrink-0">
+            <FileCode2 size={10} className="text-[#A1A1AA]" /> Code Review
           </span>
         );
       case 'pr_review':
         return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#292C2F] text-[#F0F0ED] border border-[#292C2F]">
-            <GitPullRequest size={10} className="text-[#E05252]" /> PR Review
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#1E1E24] text-[#F4F4F5] border border-white/[0.06] shrink-0">
+            <GitPullRequest size={10} className="text-[#A1A1AA]" /> PR Review
           </span>
         );
       case 'planning':
         return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#292C2F] text-[#E05252] border border-[#E05252]/40">
-            <Lightbulb size={10} className="text-[#E05252]" /> Planning
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#F59E0B]/[0.12] text-[#F59E0B] border border-[#F59E0B]/20 shrink-0">
+            <Lightbulb size={10} /> Planning
           </span>
         );
       case 'verification':
         return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#292C2F] text-[#F0F0ED] border border-emerald-500/30">
-            <CheckCircle2 size={10} className="text-emerald-400" /> Verification
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#22C55E]/[0.12] text-[#22C55E] border border-[#22C55E]/20 shrink-0">
+            <CheckCircle2 size={10} /> Verification
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#292C2F] text-[#A5A5A0] border border-[#292C2F]">
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#1E1E24] text-[#A1A1AA] border border-white/[0.06] shrink-0">
             Activity
           </span>
         );
@@ -126,83 +126,75 @@ export const ChatGptActivityPanel: React.FC<ChatGptActivityPanelProps> = ({ sess
   });
 
   return (
-    <div className="flex flex-col h-full bg-[#1B1D1F] border border-[#292C2F] rounded-xl overflow-hidden shadow-md">
+    <div className="flex flex-col h-full bg-[#111113] overflow-hidden">
       {/* Header */}
-      <div className="px-4 py-3 bg-[#1B1D1F] border-b border-[#292C2F] flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2">
-          <Compass size={16} className="text-[#E05252]" />
-          <div>
-            <h3 className="text-xs font-bold text-[#F0F0ED]">ChatGPT-Reported Activity</h3>
-            <div className="text-[10px] text-[#A5A5A0] font-mono">
-              Orchestrator inspection & planning
+      <div className="px-4 py-2.5 bg-[#111113] border-b border-white/[0.06] flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <Compass size={15} className="text-[#A1A1AA] shrink-0" />
+          <div className="min-w-0">
+            <h3 className="text-xs font-semibold text-[#F4F4F5] truncate">
+              ChatGPT-Reported Activity
+            </h3>
+            <div className="text-[10px] text-[#71717A] font-mono truncate">
+              Orchestrator inspection &amp; planning
             </div>
           </div>
         </div>
         <button
+          type="button"
           onClick={loadActivities}
           disabled={loading}
           title="Reload activities"
-          className="p-1.5 rounded-lg bg-[#000000] border border-[#292C2F] text-[#A5A5A0] hover:text-[#F0F0ED] hover:bg-[#292C2F] transition-all text-xs cursor-pointer"
+          className="p-1.5 rounded-md bg-[#16161A] border border-white/[0.06] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors text-xs cursor-pointer shrink-0"
         >
           <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
         </button>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="p-2.5 bg-[#000000] border-b border-[#292C2F] space-y-2 shrink-0">
+      {/* Search & Compact Category Filter Dropdown (prevents mid-word chip clipping) */}
+      <div className="p-2.5 bg-[#111113] border-b border-white/[0.06] space-y-2 shrink-0">
         <div className="relative">
-          <Search size={12} className="absolute left-2.5 top-2.5 text-[#A5A5A0]" />
+          <Search size={12} className="absolute left-2.5 top-2 text-[#71717A]" />
           <input
             type="text"
             placeholder="Search activities..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-[#1B1D1F] border border-[#292C2F] rounded-lg pl-8 pr-2.5 py-1 text-xs text-[#F0F0ED] placeholder-[#A5A5A0]/40 focus:outline-none focus:border-[#E05252] font-sans"
+            className="w-full bg-[#16161A] border border-white/[0.11] rounded-md pl-7 pr-2.5 py-1 text-xs text-[#F4F4F5] placeholder-[#71717A] focus:outline-none focus:border-[#FF6E42] font-sans"
           />
         </div>
 
-        {/* Category Filter Chips */}
-        <div className="flex items-center gap-1 overflow-x-auto pb-1 text-[10px] font-mono scrollbar-none">
-          <Filter size={11} className="text-[#A5A5A0]/60 shrink-0 ml-0.5" />
-          {['all', 'repo_inspection', 'code_review', 'pr_review', 'planning', 'verification'].map(
-            (cat) => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-2 py-0.5 rounded whitespace-nowrap transition-all cursor-pointer ${
-                  selectedCategory === cat
-                    ? 'bg-[#292C2F] text-[#F0F0ED] font-bold border border-[#E05252]/40'
-                    : 'bg-[#1B1D1F] text-[#A5A5A0] hover:text-[#F0F0ED] hover:bg-[#292C2F]/50 border border-transparent'
-                }`}
-              >
-                {cat === 'all'
-                  ? 'All'
-                  : cat === 'repo_inspection'
-                  ? 'Inspection'
-                  : cat === 'code_review'
-                  ? 'Review'
-                  : cat === 'pr_review'
-                  ? 'PR'
-                  : cat === 'planning'
-                  ? 'Plan'
-                  : 'Verify'}
-              </button>
-            )
-          )}
-        </div>
+        <label className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#16161A] border border-white/[0.11] text-xs">
+          <Filter size={11} className="text-[#71717A] shrink-0" />
+          <span className="text-[11px] font-mono text-[#71717A] shrink-0">Filter:</span>
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            aria-label="Filter activities by category"
+            data-testid="activity-category-filter"
+            className="flex-1 min-w-0 bg-transparent text-xs text-[#F4F4F5] font-sans focus:outline-none cursor-pointer"
+          >
+            <option value="all" className="bg-[#16161A] text-[#F4F4F5]">All Categories</option>
+            <option value="repo_inspection" className="bg-[#16161A] text-[#F4F4F5]">Inspection</option>
+            <option value="code_review" className="bg-[#16161A] text-[#F4F4F5]">Code Review</option>
+            <option value="pr_review" className="bg-[#16161A] text-[#F4F4F5]">PR Review</option>
+            <option value="planning" className="bg-[#16161A] text-[#F4F4F5]">Planning</option>
+            <option value="verification" className="bg-[#16161A] text-[#F4F4F5]">Verification</option>
+          </select>
+        </label>
       </div>
 
       {/* Activity List */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-[#000000]">
+      <div className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-[#111113]">
         {!session ? (
-          <div className="h-full flex flex-col items-center justify-center text-center p-6 text-[#A5A5A0] text-xs">
+          <div className="h-full flex flex-col items-center justify-center text-center p-6 text-[#71717A] text-xs">
             Select a session to view activity.
           </div>
         ) : filteredActivities.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center p-6 text-[#A5A5A0] text-xs">
-            <Compass size={24} className="mb-2 text-[#E05252] opacity-50" />
-            <p className="font-semibold text-[#F0F0ED]">No activity reports yet</p>
-            <p className="text-[11px] mt-1 max-w-xs text-[#A5A5A0]">
+          <div className="h-full flex flex-col items-center justify-center text-center p-6 text-[#A1A1AA] text-xs">
+            <Compass size={22} className="mb-2 text-[#71717A]" />
+            <p className="font-semibold text-[#F4F4F5]">No activity reports yet</p>
+            <p className="text-[11px] mt-1 max-w-xs text-[#71717A]">
               When ChatGPT inspects repositories, reviews PRs or drafts plans, it writes activity reports here.
             </p>
           </div>
@@ -214,32 +206,36 @@ export const ChatGptActivityPanel: React.FC<ChatGptActivityPanelProps> = ({ sess
             const summary = String(data.summary || '');
 
             return (
-              <SpotlightCard
+              <div
                 key={act.id}
-                spotlightColor="rgba(224, 82, 82, 0.08)"
-                className="p-3 rounded-lg bg-[#1B1D1F] border border-[#292C2F] space-y-1.5 transition-all hover:border-[#E05252]/40"
+                className="p-3 rounded-lg bg-[#16161A] border border-white/[0.06] space-y-2 transition-colors hover:border-white/[0.11]"
               >
-                {/* Header Row */}
-                <div className="flex items-center justify-between text-[11px]">
-                  <div className="flex items-center gap-1.5 flex-wrap">
+                {/* Dedicated Top Header Row: Category Badge + tabular-nums Timestamp */}
+                <div className="flex items-center justify-between gap-2 whitespace-nowrap">
+                  <div className="min-w-0 flex items-center gap-1.5">
                     {getCategoryBadge(category)}
-                    {reference && (
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#000000] text-[#F0F0ED]/90 border border-[#292C2F]">
-                        <ExternalLink size={9} className="text-[#E05252]" />
-                        {reference}
-                      </span>
-                    )}
                   </div>
-                  <span className="text-[10px] font-mono text-[#A5A5A0]">
+                  <span className="text-[10px] font-mono text-[#71717A] tabular-nums shrink-0 whitespace-nowrap">
                     {act.createdAt ? new Date(act.createdAt).toLocaleTimeString() : ''}
                   </span>
                 </div>
 
-                {/* Summary Text */}
-                <div className="text-xs text-[#F0F0ED]/90 leading-relaxed font-sans whitespace-pre-wrap">
-                  {summary}
-                </div>
-              </SpotlightCard>
+                {/* Optional File/Ref Pill on its own row so it never collides with timestamp */}
+                {reference && (
+                  <div className="flex items-center">
+                    <span
+                      title={reference}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#111113] text-[#A1A1AA] border border-white/[0.06] max-w-full truncate"
+                    >
+                      <ExternalLink size={9} className="text-[#71717A] shrink-0" />
+                      <span className="truncate">{reference}</span>
+                    </span>
+                  </div>
+                )}
+
+                {/* Rendered Markdown Body */}
+                <MarkdownContent content={summary} className="text-[12px]" />
+              </div>
             );
           })
         )}

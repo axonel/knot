@@ -15,7 +15,7 @@ import { FolderGit2, RefreshCw } from 'lucide-react';
 import { useSystemStatus } from '../../hooks/useSystemStatus.js';
 
 export const AntigravityWorkspace: React.FC = () => {
-  const { setAntigravityStatus, setTrackedSessionId } = useSystemStatus();
+  const { setAntigravityStatus, setTrackedSessionId } = useSystemStatus({ passive: true });
   const [projects, setProjects] = useState<Project[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);

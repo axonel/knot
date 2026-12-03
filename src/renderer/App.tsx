@@ -65,7 +65,7 @@ export const App: React.FC = () => {
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative z-10">
           {!isFocusMode && <Header currentTab={currentTab} />}
 
-          <main className={`flex-1 overflow-hidden ${currentTab === 'workspace' ? 'p-0 flex flex-col' : 'overflow-y-auto p-4 sm:p-6'}`}>
+          <main className={`flex-1 overflow-hidden ${currentTab === 'workspace' ? 'p-0 flex flex-col' : 'overflow-y-auto p-0'}`}>
             {currentTab === 'workspace' ? (
               <CollaborationWorkspace
                 isFocusMode={isFocusMode}
@@ -74,12 +74,12 @@ export const App: React.FC = () => {
                 onCenterViewChange={setWorkspaceCenterView}
               />
             ) : currentTab === 'projects' ? (
-              <section>
+              <section className="w-full">
                 <ProjectManager />
               </section>
             ) : currentTab === 'antigravity' ? (
-              <section>
-                <AntigravityWorkspace />
+              <section className="w-full">
+                <AntigravityWorkspace onOpenWorkspace={() => setCurrentTab('workspace')} />
               </section>
             ) : currentTab === 'bridge' ? (
               <section className="w-full">

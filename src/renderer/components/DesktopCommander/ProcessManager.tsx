@@ -6,6 +6,7 @@ import { StatusBadge as SemanticStatusBadge } from '../ui/StatusBadge.js';
 import { DiagnosticLogs } from './DiagnosticLogs.js';
 import { StopProcessModal } from '../Safety/StopProcessModal.js';
 import { useSystemStatus } from '../../hooks/useSystemStatus.js';
+import { PageShell } from '../ui';
 import { Play, Square, Loader2, AlertCircle, Key } from 'lucide-react';
 
 export const ProcessManager: React.FC = () => {
@@ -121,16 +122,11 @@ export const ProcessManager: React.FC = () => {
   };
 
   return (
-    <div className="w-full max-w-5xl mx-auto space-y-4 select-none">
-      {/* 4A. Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-white/[0.06]">
-        <div>
-          <h1 className="text-lg font-bold text-[#F4F4F5] tracking-tight">Desktop Commander</h1>
-          <p className="text-xs text-[#A1A1AA] mt-0.5">
-            Manage the local Desktop Commander Remote connection and inspect its runtime activity.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+    <PageShell
+      title="Desktop Commander"
+      subtitle="Manage the local Desktop Commander Remote connection and inspect its runtime activity."
+      status={
+        <div className="flex items-center gap-2">
           <StatusBadge state={status.state} />
           {isRunning && (
             <SemanticStatusBadge
@@ -152,14 +148,13 @@ export const ProcessManager: React.FC = () => {
             />
           )}
         </div>
-      </div>
-
-      {/* 4B. Desktop Commander Remote Process Control Section */}
-      <div className="rounded-xl border border-white/[0.06] bg-[#111113] p-4 sm:p-5 space-y-4">
-        {/* Process Identity & Primary Action Row */}
+      }
+    >
+      {/* Desktop Commander Remote Process Control Bar */}
+      <div className="rounded-xl border border-white/[0.06] bg-[#111113] p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <DesktopCommanderLogo size={36} />
+            <DesktopCommanderLogo size={34} />
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-sm font-semibold text-[#F4F4F5] tracking-tight">
@@ -170,12 +165,15 @@ export const ProcessManager: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-[#A1A1AA] mt-0.5">
-                Local child-process bridge for AI tool execution (<code className="text-[#F4F4F5] font-mono text-[11px]">npx @wonderwhy-er/desktop-commander@latest remote</code>)
+                Local child-process bridge for AI tool execution (
+                <code className="text-[#F4F4F5] font-mono text-[11px]">
+                  npx @wonderwhy-er/desktop-commander@latest remote
+                </code>
+                )
               </p>
             </div>
           </div>
 
-          {/* Primary Action Button */}
           <div className="shrink-0">
             {isRunning ? (
               <button
@@ -213,32 +211,44 @@ export const ProcessManager: React.FC = () => {
           </div>
         </div>
 
-        {/* Compact Process Telemetry Row */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 text-xs">
-          <div className="p-2.5 rounded-lg bg-[#16161A] border border-white/[0.06] flex flex-col justify-center">
-            <span className="text-[10px] uppercase font-mono tracking-wider text-[#A1A1AA]">Process ID</span>
-            <span className="font-mono font-medium text-[#F4F4F5] mt-0.5 truncate tabular-nums">
+        {/* Sleek Inline Process Telemetry Strip */}
+        <div
+          className="pt-3 border-t border-white/[0.06] grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-2 text-xs"
+          data-testid="process-telemetry-strip"
+        >
+          <div className="flex items-center justify-between sm:justify-start sm:gap-2 min-w-0">
+            <span className="text-[10px] uppercase font-mono tracking-wider text-[#71717A] shrink-0">
+              Process ID
+            </span>
+            <span className="font-mono font-medium text-[#F4F4F5] truncate tabular-nums">
               {status.pid ? status.pid : '—'}
             </span>
           </div>
-          <div className="p-2.5 rounded-lg bg-[#16161A] border border-white/[0.06] flex flex-col justify-center">
-            <span className="text-[10px] uppercase font-mono tracking-wider text-[#A1A1AA]">State</span>
-            <span className="font-medium text-[#F4F4F5] mt-0.5 truncate">
-              {status.state}
+
+          <div className="flex items-center justify-between sm:justify-start sm:gap-2 min-w-0">
+            <span className="text-[10px] uppercase font-mono tracking-wider text-[#71717A] shrink-0">
+              State
             </span>
+            <span className="font-medium text-[#F4F4F5] truncate">{status.state}</span>
           </div>
-          <div className="p-2.5 rounded-lg bg-[#16161A] border border-white/[0.06] flex flex-col justify-center">
-            <span className="text-[10px] uppercase font-mono tracking-wider text-[#A1A1AA]">Last Started</span>
-            <span className="font-mono text-[#F4F4F5] mt-0.5 truncate tabular-nums">
+
+          <div className="flex items-center justify-between sm:justify-start sm:gap-2 min-w-0">
+            <span className="text-[10px] uppercase font-mono tracking-wider text-[#71717A] shrink-0">
+              Last Started
+            </span>
+            <span className="font-mono text-[#F4F4F5] truncate tabular-nums">
               {formatTimestamp(status.startedAt)}
             </span>
           </div>
-          <div className="p-2.5 rounded-lg bg-[#16161A] border border-white/[0.06] flex flex-col justify-center">
-            <span className="text-[10px] uppercase font-mono tracking-wider text-[#A1A1AA]">Last Stopped</span>
-            <span className="font-mono text-[#F4F4F5] mt-0.5 truncate tabular-nums">
+
+          <div className="flex items-center justify-between sm:justify-start sm:gap-2 min-w-0">
+            <span className="text-[10px] uppercase font-mono tracking-wider text-[#71717A] shrink-0">
+              Last Stopped
+            </span>
+            <span className="font-mono text-[#F4F4F5] truncate tabular-nums">
               {formatTimestamp(status.stoppedAt)}
               {status.exitCode !== null && (
-                <span className="ml-1 text-[10px] text-[#A1A1AA]">({status.exitCode})</span>
+                <span className="ml-1 text-[10px] text-[#71717A]">({status.exitCode})</span>
               )}
             </span>
           </div>
@@ -269,7 +279,7 @@ export const ProcessManager: React.FC = () => {
         )}
       </div>
 
-      {/* 4C. Diagnostic Logs Primary Workspace */}
+      {/* Diagnostic Logs Primary Workspace */}
       <DiagnosticLogs logs={logs} onClear={handleClearLogs} defaultExpanded={true} />
 
       {/* Stop Process Confirmation Modal */}
@@ -288,6 +298,6 @@ export const ProcessManager: React.FC = () => {
         }}
         onCancel={() => setShowStopModal(false)}
       />
-    </div>
+    </PageShell>
   );
 };

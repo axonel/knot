@@ -12,6 +12,7 @@ import {
   X,
   AlertCircle,
 } from 'lucide-react';
+import { PageShell, Checkbox } from '../ui';
 
 interface ProjectListProps {
   projects: Project[];
@@ -35,6 +36,11 @@ export const ProjectList: React.FC<ProjectListProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const filteredProjects = projects.filter((p) => includeArchived || !p.archivedAt);
+
+  const openModal = () => {
+    setError(null);
+    setIsModalOpen(true);
+  };
 
   const handleSelectDirectory = async () => {
     try {
@@ -94,79 +100,66 @@ export const ProjectList: React.FC<ProjectListProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#F0F0ED]/10">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight text-[#F0F0ED]">
-            Development Projects
-          </h2>
-          <p className="text-xs text-[#F0F0ED]/60 mt-0.5">
-            Coordinate agent sessions, messages, and task history across local repositories.
-          </p>
-        </div>
-
+    <PageShell
+      title="Projects & Sessions"
+      subtitle="Coordinate agent sessions, messages, and task history across local repositories."
+      actions={
         <div className="flex items-center gap-3">
-          <label className="flex items-center gap-2 text-xs text-[#F0F0ED]/70 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={includeArchived}
-              onChange={(e) => setIncludeArchived(e.target.checked)}
-              className="rounded border-[#F0F0ED]/20 bg-[#000000] text-[#292C2F] focus:ring-0 focus:ring-offset-0"
-            />
-            <span>Show archived</span>
-          </label>
+          <Checkbox
+            checked={includeArchived}
+            onCheckedChange={setIncludeArchived}
+            label="Show archived"
+          />
 
           <button
-            onClick={() => {
-              setError(null);
-              setIsModalOpen(true);
-            }}
+            type="button"
+            onClick={openModal}
             data-testid="new-project-btn"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#292C2F] text-[#F0F0ED] hover:bg-[#292C2F]/80 transition-colors shadow-sm cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#FF6E42] text-[#09090B] hover:bg-[#ff825c] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42]"
           >
             <Plus size={14} />
             <span>New Project</span>
           </button>
         </div>
-      </div>
-
+      }
+    >
       {/* Global Error Banner */}
       {error && (
-        <div className="flex items-center gap-2.5 p-3 rounded-lg bg-[#1B1D1F] border border-[#E05252]/50 text-xs text-[#E05252]">
+        <div className="flex items-center gap-2.5 p-3 rounded-lg bg-[#EF4444]/[0.12] border border-[#EF4444]/30 text-xs text-[#EF4444]">
           <AlertCircle size={15} className="shrink-0" />
           <span className="flex-1">{error}</span>
           <button
+            type="button"
             onClick={() => setError(null)}
-            className="text-[#F0F0ED]/40 hover:text-[#F0F0ED] transition-colors"
+            className="text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors cursor-pointer"
           >
             <X size={14} />
           </button>
         </div>
       )}
 
-      {/* Projects Grid / List */}
+      {/* Projects Grid / Empty State */}
       {isLoading ? (
-        <div className="p-8 text-center text-xs text-[#F0F0ED]/40 font-mono">
+        <div className="p-10 text-center text-xs text-[#71717A] font-mono rounded-xl border border-white/[0.06] bg-[#111113]">
           Loading projects...
         </div>
       ) : filteredProjects.length === 0 ? (
-        /* Empty State */
-        <div className="p-12 text-center rounded-xl border border-dashed border-[#F0F0ED]/10 bg-[#1B1D1F]/30 space-y-4">
-          <div className="w-12 h-12 mx-auto rounded-full bg-[#000000] border border-[#F0F0ED]/10 flex items-center justify-center text-[#292C2F]">
-            <FolderGit2 size={24} />
+        <div className="p-12 text-center rounded-xl border border-dashed border-white/[0.11] bg-[#111113] space-y-4">
+          <div className="w-11 h-11 mx-auto rounded-lg bg-[#16161A] border border-white/[0.06] flex items-center justify-center text-[#A1A1AA]">
+            <FolderGit2 size={20} />
           </div>
           <div className="space-y-1">
-            <h3 className="text-sm font-semibold text-[#F0F0ED]">No projects found</h3>
-            <p className="text-xs text-[#F0F0ED]/60 max-w-sm mx-auto">
+            <h2 className="text-sm font-semibold text-[#F4F4F5]">No projects found</h2>
+            <p className="text-xs text-[#A1A1AA] max-w-sm mx-auto leading-relaxed">
               {includeArchived
                 ? 'No projects exist yet. Register your first repository to begin multi-agent coordination.'
                 : 'No active projects found. Create a new project or enable "Show archived" above.'}
             </p>
           </div>
           <button
-            onClick={() => setIsModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#292C2F] text-[#F0F0ED] hover:bg-[#292C2F]/80 transition-colors"
+            type="button"
+            onClick={openModal}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-[#16161A] border border-white/[0.11] text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors cursor-pointer"
           >
             <Plus size={14} />
             <span>Create First Project</span>
@@ -178,34 +171,45 @@ export const ProjectList: React.FC<ProjectListProps> = ({
             <div
               key={project.id}
               onClick={() => onSelectProject(project.id)}
-              className={`group p-4 rounded-xl border transition-all cursor-pointer bg-[#1B1D1F]/60 hover:bg-[#1B1D1F] ${
+              className={`group p-4 rounded-xl border transition-colors cursor-pointer bg-[#111113] hover:bg-[#16161A] ${
                 project.archivedAt
-                  ? 'border-[#F0F0ED]/5 opacity-60'
-                  : 'border-[#F0F0ED]/10 hover:border-[#292C2F]/60'
+                  ? 'border-white/[0.05] opacity-65'
+                  : 'border-white/[0.06] hover:border-white/[0.14]'
               }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-[#000000] border border-[#F0F0ED]/10 flex items-center justify-center text-[#292C2F] shrink-0 group-hover:border-[#292C2F]/40 transition-colors">
+                  <div className="w-8 h-8 rounded-lg bg-[#16161A] border border-white/[0.06] flex items-center justify-center text-[#A1A1AA] group-hover:text-[#F4F4F5] shrink-0 transition-colors">
                     <FolderGit2 size={16} />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-sm font-semibold text-[#F0F0ED] truncate group-hover:text-[#F0F0ED]">
-                      {project.name}
-                    </h3>
-                    {project.archivedAt && (
-                      <span className="text-[10px] font-mono text-[#E05252] uppercase tracking-wider">
-                        Archived
-                      </span>
-                    )}
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-sm font-semibold text-[#F4F4F5] truncate">
+                        {project.name}
+                      </h2>
+                      {project.archivedAt && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#71717A]/[0.14] border border-[#71717A]/25 text-[10px] font-mono text-[#71717A] uppercase tracking-wider shrink-0">
+                          Archived
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#16161A] border border-white/[0.06] text-[11px] font-mono text-[#A1A1AA] tabular-nums">
+                    <Layers size={11} className="text-[#71717A]" />
+                    <span>
+                      {project.sessionCount} {project.sessionCount === 1 ? 'session' : 'sessions'}
+                    </span>
+                  </span>
+
                   <button
+                    type="button"
                     onClick={(e) => handleToggleArchive(e, project)}
                     title={project.archivedAt ? 'Unarchive Project' : 'Archive Project'}
-                    className="p-1.5 rounded-lg text-[#F0F0ED]/40 hover:text-[#F0F0ED] hover:bg-[#000000] transition-colors"
+                    aria-label={project.archivedAt ? 'Unarchive Project' : 'Archive Project'}
+                    className="p-1.5 rounded-md text-[#71717A] hover:text-[#F4F4F5] hover:bg-[#1E1E24] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-all cursor-pointer"
                   >
                     {project.archivedAt ? <ArchiveRestore size={14} /> : <Archive size={14} />}
                   </button>
@@ -213,55 +217,64 @@ export const ProjectList: React.FC<ProjectListProps> = ({
               </div>
 
               {/* Path & Remote info */}
-              <div className="mt-3 space-y-1.5 text-xs text-[#F0F0ED]/60 font-mono">
+              <div className="mt-3 space-y-1.5 text-xs font-mono">
                 {project.repositoryPath ? (
-                  <div className="flex items-center gap-1.5 truncate" title={project.repositoryPath}>
-                    <FolderOpen size={12} className="shrink-0 text-[#292C2F]" />
+                  <div className="flex items-center gap-1.5 text-[#A1A1AA] truncate" title={project.repositoryPath}>
+                    <FolderOpen size={12} className="shrink-0 text-[#71717A]" />
                     <span className="truncate">{project.repositoryPath}</span>
                   </div>
                 ) : (
-                  <div className="text-[11px] text-[#F0F0ED]/30 italic">No local path set</div>
+                  <div className="text-[11px] text-[#71717A] italic font-sans">No local path set</div>
                 )}
 
                 {project.repositoryRemote && (
-                  <div className="flex items-center gap-1.5 truncate" title={project.repositoryRemote}>
-                    <ExternalLink size={12} className="shrink-0 text-[#E05252]" />
+                  <div className="flex items-center gap-1.5 text-[#A1A1AA] truncate" title={project.repositoryRemote}>
+                    <ExternalLink size={12} className="shrink-0 text-[#71717A]" />
                     <span className="truncate">{project.repositoryRemote}</span>
                   </div>
                 )}
               </div>
 
-              {/* Card Footer: Session count & Updated time */}
-              <div className="mt-4 pt-3 border-t border-[#F0F0ED]/5 flex items-center justify-between text-[11px] text-[#F0F0ED]/50">
-                <div className="flex items-center gap-1.5 font-medium">
-                  <Layers size={13} className="text-[#292C2F]" />
-                  <span>
-                    {project.sessionCount} {project.sessionCount === 1 ? 'session' : 'sessions'}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1">
-                  <Clock size={12} />
+              {/* Card Footer */}
+              <div className="mt-4 pt-2.5 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-[#71717A]">
+                <span className="font-mono truncate">
+                  {project.archivedAt ? 'Archived repository' : 'Ready for orchestration'}
+                </span>
+                <div className="flex items-center gap-1 font-mono tabular-nums shrink-0">
+                  <Clock size={11} />
                   <span>{new Date(project.updatedAt).toLocaleDateString()}</span>
                 </div>
               </div>
             </div>
           ))}
+
+          {/* Add Repository Affordance Tile */}
+          <button
+            type="button"
+            onClick={openModal}
+            className="p-4 rounded-xl border border-dashed border-white/[0.08] hover:border-white/[0.20] bg-[#111113]/50 hover:bg-[#111113] transition-colors flex flex-col items-center justify-center gap-2 min-h-[132px] text-[#71717A] hover:text-[#F4F4F5] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42]"
+          >
+            <div className="w-8 h-8 rounded-lg bg-[#16161A] border border-white/[0.06] flex items-center justify-center">
+              <Plus size={16} />
+            </div>
+            <span className="text-xs font-medium">Add another repository</span>
+          </button>
         </div>
       )}
 
       {/* New Project Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/80 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-xl bg-[#1B1D1F] border border-[#F0F0ED]/10 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[#F0F0ED]/10">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#F0F0ED]">
-                <FolderGit2 size={16} className="text-[#292C2F]" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/80 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-xl bg-[#111113] border border-white/[0.11] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#F4F4F5]">
+                <FolderGit2 size={16} className="text-[#FF6E42]" />
                 <span>New Project</span>
               </div>
               <button
+                type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="text-[#F0F0ED]/40 hover:text-[#F0F0ED] transition-colors"
+                className="text-[#71717A] hover:text-[#F4F4F5] transition-colors cursor-pointer"
               >
                 <X size={16} />
               </button>
@@ -269,8 +282,8 @@ export const ProjectList: React.FC<ProjectListProps> = ({
 
             <form onSubmit={handleCreate} className="p-5 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[#F0F0ED]/80 mb-1">
-                  Project Name <span className="text-[#E05252]">*</span>
+                <label className="block text-xs font-medium text-[#A1A1AA] mb-1.5">
+                  Project Name <span className="text-[#EF4444]">*</span>
                 </label>
                 <input
                   type="text"
@@ -279,12 +292,12 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                   placeholder="e.g. knot or my-project"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-[#000000] border border-[#F0F0ED]/10 text-xs text-[#F0F0ED] placeholder:text-[#F0F0ED]/30 focus:border-[#292C2F] focus:outline-hidden"
+                  className="w-full px-3 py-2 rounded-lg bg-[#16161A] border border-white/[0.06] text-xs text-[#F4F4F5] placeholder:text-[#71717A] focus:border-[#FF6E42] focus:outline-hidden"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#F0F0ED]/80 mb-1">
+                <label className="block text-xs font-medium text-[#A1A1AA] mb-1.5">
                   Local Repository Path
                 </label>
                 <div className="flex gap-2">
@@ -293,12 +306,12 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                     placeholder="/home/user/projects/my-repo"
                     value={repositoryPath}
                     onChange={(e) => setRepositoryPath(e.target.value)}
-                    className="flex-1 px-3 py-2 rounded-lg bg-[#000000] border border-[#F0F0ED]/10 text-xs text-[#F0F0ED] placeholder:text-[#F0F0ED]/30 focus:border-[#292C2F] focus:outline-hidden font-mono"
+                    className="flex-1 px-3 py-2 rounded-lg bg-[#16161A] border border-white/[0.06] text-xs text-[#F4F4F5] placeholder:text-[#71717A] focus:border-[#FF6E42] focus:outline-hidden font-mono"
                   />
                   <button
                     type="button"
                     onClick={handleSelectDirectory}
-                    className="px-3 py-2 rounded-lg bg-[#000000] border border-[#F0F0ED]/20 hover:border-[#292C2F] text-xs text-[#F0F0ED]/80 hover:text-[#F0F0ED] transition-colors cursor-pointer"
+                    className="px-3 py-2 rounded-lg bg-[#16161A] border border-white/[0.11] hover:bg-[#1E1E24] text-xs text-[#F4F4F5] transition-colors cursor-pointer"
                   >
                     Browse
                   </button>
@@ -306,7 +319,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#F0F0ED]/80 mb-1">
+                <label className="block text-xs font-medium text-[#A1A1AA] mb-1.5">
                   Remote Repository URL
                 </label>
                 <input
@@ -314,22 +327,22 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                   placeholder="https://github.com/org/repo"
                   value={repositoryRemote}
                   onChange={(e) => setRepositoryRemote(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-[#000000] border border-[#F0F0ED]/10 text-xs text-[#F0F0ED] placeholder:text-[#F0F0ED]/30 focus:border-[#292C2F] focus:outline-hidden font-mono"
+                  className="w-full px-3 py-2 rounded-lg bg-[#16161A] border border-white/[0.06] text-xs text-[#F4F4F5] placeholder:text-[#71717A] focus:border-[#FF6E42] focus:outline-hidden font-mono"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#F0F0ED]/10">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/[0.06]">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-[#F0F0ED]/70 hover:bg-[#000000] transition-colors cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#16161A] transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting || !name.trim()}
-                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#292C2F] text-[#F0F0ED] hover:bg-[#292C2F]/80 disabled:opacity-50 transition-colors shadow-sm cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#FF6E42] text-[#09090B] hover:bg-[#ff825c] disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {isSubmitting ? 'Creating...' : 'Create Project'}
                 </button>
@@ -338,6 +351,6 @@ export const ProjectList: React.FC<ProjectListProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </PageShell>
   );
 };

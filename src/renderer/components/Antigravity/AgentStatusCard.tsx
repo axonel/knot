@@ -13,7 +13,9 @@ import {
   Hash,
   Activity,
   Cpu,
+  Terminal,
 } from 'lucide-react';
+import { CopyableMonoChip } from '../ui';
 
 interface AgentStatusCardProps {
   status: AntigravityStatus | null;
@@ -76,13 +78,11 @@ export const AgentStatusCard: React.FC<AgentStatusCardProps> = ({
                 data-testid="antigravity-status-badge"
               />
             </div>
-            <div className="text-xs text-[#A1A1AA] font-mono mt-0.5">
+            <div className="text-xs text-[#A1A1AA] mt-0.5">
               {isInstalled ? (
-                <span>
-                  agy {capabilities?.version ? `v${capabilities.version}` : ''} ({capabilities?.executablePath})
-                </span>
+                <span>Local Google Antigravity CLI runtime</span>
               ) : (
-                <span className="text-[#EF4444]">CLI binary &apos;agy&apos; not detected</span>
+                <span className="font-mono text-[#EF4444]">CLI binary &apos;agy&apos; not detected</span>
               )}
             </div>
           </div>
@@ -176,36 +176,63 @@ export const AgentStatusCard: React.FC<AgentStatusCardProps> = ({
         </div>
       )}
 
-      {/* Meta Pills */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono">
-        <div className="bg-[#000000]/60 border border-[#F0F0ED]/10 rounded-lg p-2.5 flex items-center gap-2 text-[#F0F0ED]/70">
-          <Folder size={14} className="text-[#292C2F] shrink-0" />
-          <div className="truncate">
-            <span className="text-[#F0F0ED]/40 text-[10px] block">CWD</span>
-            <span className="truncate block" title={status?.workingDirectory || 'No project directory'}>
-              {status?.workingDirectory || 'No project directory'}
-            </span>
+      {/* Compact 4-column Runtime Metadata Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-white/[0.06] text-xs">
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
+            <Terminal size={11} className="shrink-0" />
+            <span>Binary / Version</span>
           </div>
+          {isInstalled ? (
+            <div className="flex items-center gap-1.5 min-w-0 font-mono text-[#F4F4F5]">
+              <span className="shrink-0">
+                agy {capabilities?.version ? `v${capabilities.version}` : ''}
+              </span>
+              {capabilities?.executablePath && (
+                <CopyableMonoChip value={capabilities.executablePath} maxWidthClass="max-w-[140px]" />
+              )}
+            </div>
+          ) : (
+            <span className="text-[11px] font-mono text-[#EF4444]">Not detected</span>
+          )}
         </div>
 
-        <div className="bg-[#000000]/60 border border-[#F0F0ED]/10 rounded-lg p-2.5 flex items-center gap-2 text-[#F0F0ED]/70">
-          <Hash size={14} className="text-[#292C2F] shrink-0" />
-          <div className="truncate">
-            <span className="text-[#F0F0ED]/40 text-[10px] block">CONVERSATION ID</span>
-            <span className="truncate block" title={status?.cliConversationId || 'None (New turn)'}>
-              {status?.cliConversationId || 'None (New turn)'}
-            </span>
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
+            <Folder size={11} className="shrink-0" />
+            <span>CWD</span>
           </div>
+          {status?.workingDirectory ? (
+            <CopyableMonoChip value={status.workingDirectory} maxWidthClass="max-w-full" />
+          ) : (
+            <span className="text-[11px] font-mono text-[#71717A]">No project directory</span>
+          )}
         </div>
 
-        <div className="bg-[#000000]/60 border border-[#F0F0ED]/10 rounded-lg p-2.5 flex items-center gap-2 text-[#F0F0ED]/70">
-          <Activity size={14} className="text-[#292C2F] shrink-0" />
-          <div>
-            <span className="text-[#F0F0ED]/40 text-[10px] block">PID / EXIT</span>
-            <span>
-              {status?.pid ? `PID: ${status.pid}` : status?.lastExitCode !== null ? `Exit code: ${status?.lastExitCode}` : 'Not Running'}
-            </span>
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
+            <Hash size={11} className="shrink-0" />
+            <span>Conversation ID</span>
           </div>
+          {status?.cliConversationId ? (
+            <CopyableMonoChip value={status.cliConversationId} maxWidthClass="max-w-full" />
+          ) : (
+            <span className="text-[11px] font-mono text-[#71717A]">None (New turn)</span>
+          )}
+        </div>
+
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
+            <Activity size={11} className="shrink-0" />
+            <span>PID / Exit</span>
+          </div>
+          <span className="block font-mono text-[11px] text-[#F4F4F5] tabular-nums truncate">
+            {status?.pid
+              ? `PID: ${status.pid}`
+              : status?.lastExitCode !== null && status?.lastExitCode !== undefined
+              ? `Exit code: ${status.lastExitCode}`
+              : 'Not Running'}
+          </span>
         </div>
       </div>
     </div>

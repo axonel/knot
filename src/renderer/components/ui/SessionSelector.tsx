@@ -95,7 +95,7 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
           value={selectedSessionId ?? ''}
           onChange={(e) => onSelectSession(e.target.value)}
           disabled={disabled || sessions.length === 0}
-          data-testid={sessionTestId}
+          data-testid={sessions.length > 0 ? sessionTestId : undefined}
           aria-label="Select Session"
           className="appearance-none bg-transparent pr-5 text-[12px] font-medium text-[#F4F4F5] focus:outline-none cursor-pointer disabled:cursor-not-allowed max-w-[220px] truncate"
         >

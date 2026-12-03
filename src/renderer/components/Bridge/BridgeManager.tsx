@@ -10,9 +10,9 @@ import type {
 import { ConnectionStatusCard } from './ConnectionStatusCard.js';
 import { BridgeMessagesPanel } from './BridgeMessagesPanel.js';
 import { HandshakeModal } from './HandshakeModal.js';
-import { StatusBadge } from '../ui/StatusBadge.js';
+import { StatusBadge, PageShell, SessionSelector } from '../ui';
 import { deriveBridgeHealth, useSystemStatus } from '../../hooks/useSystemStatus.js';
-import { FolderGit2, RefreshCw, Terminal } from 'lucide-react';
+import { FolderGit2, RefreshCw } from 'lucide-react';
 
 export const BridgeManager: React.FC = () => {
   const { setBridgeStatus, setTrackedSessionId } = useSystemStatus({ passive: true });
@@ -38,7 +38,13 @@ export const BridgeManager: React.FC = () => {
       setProjects(list || []);
 
       if (list && list.length > 0) {
-        setSelectedProjectId((prev) => prev || list[0].id);
+        const initialProjectId = list[0].id;
+        setSelectedProjectId((prev) => prev || initialProjectId);
+        const sessList = await window.knotApi?.sessions.list(initialProjectId);
+        setSessions(sessList || []);
+        if (sessList && sessList.length > 0) {
+          setSelectedSessionId((prev) => prev || sessList[0].id);
+        }
       }
     } catch (err) {
       console.error('Failed to load projects:', err);
@@ -187,108 +193,71 @@ export const BridgeManager: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="py-24 text-center text-xs font-mono text-[#A5A5A0] animate-pulse">
-        Loading bridge environment...
-      </div>
+      <PageShell
+        title="ChatGPT Bridge"
+        subtitle="Manage the local filesystem bridge and exchange messages with ChatGPT."
+      >
+        <div className="py-20 text-center text-xs font-mono text-[#71717A] rounded-xl border border-white/[0.06] bg-[#111113] animate-pulse">
+          Loading bridge environment...
+        </div>
+      </PageShell>
     );
   }
 
   if (projects.length === 0) {
     return (
-      <div className="p-8 rounded-xl bg-[#1B1D1F] border border-[#292C2F] text-center space-y-4">
-        <div className="w-12 h-12 rounded-xl bg-[#000000] border border-[#292C2F] flex items-center justify-center mx-auto text-[#E05252]">
-          <FolderGit2 size={24} />
+      <PageShell
+        title="ChatGPT Bridge"
+        subtitle="Manage the local filesystem bridge and exchange messages with ChatGPT."
+      >
+        <div className="p-10 rounded-xl bg-[#111113] border border-dashed border-white/[0.11] text-center space-y-4">
+          <div className="w-11 h-11 rounded-lg bg-[#16161A] border border-white/[0.06] flex items-center justify-center mx-auto text-[#A1A1AA]">
+            <FolderGit2 size={20} />
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-sm font-semibold text-[#F4F4F5]">No Projects Found</h2>
+            <p className="text-xs text-[#A1A1AA] max-w-md mx-auto leading-relaxed">
+              The ChatGPT Bridge operates within project and session sandboxes. Please create a project and session in the &quot;Projects &amp; Sessions&quot; tab first.
+            </p>
+          </div>
         </div>
-        <div className="space-y-1">
-          <h3 className="text-sm font-semibold text-[#F0F0ED]">No Projects Found</h3>
-          <p className="text-xs text-[#A5A5A0] max-w-md mx-auto leading-relaxed">
-            The ChatGPT Bridge operates within project and session sandboxes. Please create a project and session in the &quot;Projects &amp; Sessions&quot; tab first.
-          </p>
-        </div>
-      </div>
+      </PageShell>
     );
   }
 
   return (
-    <div className="space-y-5 max-w-7xl mx-auto">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl font-bold text-[#F0F0ED] tracking-tight">ChatGPT Bridge</h1>
-            {getHeaderStatusBadge()}
-          </div>
-          <p className="text-xs text-[#A5A5A0] mt-1">
-            Manage the local filesystem bridge and exchange messages with ChatGPT.
-          </p>
-        </div>
-      </div>
-
-      {/* Compact Context Toolbar */}
-      <div
-        data-testid="bridge-context-toolbar"
-        className="rounded-xl border border-[#292C2F] bg-[#1B1D1F] p-3 flex flex-wrap items-center justify-between gap-3 text-xs select-none"
-      >
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Project Selector */}
-          <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#000000] border border-[#292C2F]">
-            <FolderGit2 size={13} className="text-[#E05252] shrink-0" />
-            <span className="text-[#A5A5A0] font-mono text-[10px] uppercase tracking-wider font-semibold">
-              Project:
-            </span>
-            <select
-              value={selectedProjectId || ''}
-              onChange={(e) => setSelectedProjectId(e.target.value)}
-              data-testid="project-selector"
-              aria-label="Select Project"
-              className="bg-transparent text-[#F0F0ED] font-mono text-xs focus:outline-none cursor-pointer pr-1"
-            >
-              {projects.map((p) => (
-                <option key={p.id} value={p.id} className="bg-[#1B1D1F] text-[#F0F0ED]">
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Session Selector */}
-          <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#000000] border border-[#292C2F]">
-            <Terminal size={13} className="text-[#A5A5A0] shrink-0" />
-            <span className="text-[#A5A5A0] font-mono text-[10px] uppercase tracking-wider font-semibold">
-              Session:
-            </span>
-            {sessions.length === 0 ? (
-              <span className="text-[#A5A5A0]/60 italic font-mono text-xs">No sessions in project</span>
-            ) : (
-              <select
-                value={selectedSessionId || ''}
-                onChange={(e) => setSelectedSessionId(e.target.value)}
-                data-testid="session-selector"
-                aria-label="Select Session"
-                className="bg-transparent text-[#F0F0ED] font-mono text-xs focus:outline-none cursor-pointer pr-1"
-              >
-                {sessions.map((s) => (
-                  <option key={s.id} value={s.id} className="bg-[#1B1D1F] text-[#F0F0ED]">
-                    {s.title} ({s.status})
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-        </div>
-
-        {/* Sync Bridge Action */}
-        <button
-          onClick={refreshBridgeData}
-          disabled={isSyncing}
-          data-testid="sync-bridge-btn"
-          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#000000] hover:bg-[#292C2F] border border-[#292C2F] text-[#F0F0ED] font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
+    <PageShell
+      title="ChatGPT Bridge"
+      subtitle="Manage the local filesystem bridge and exchange messages with ChatGPT."
+      status={getHeaderStatusBadge()}
+      actions={
+        <div
+          data-testid="bridge-context-toolbar"
+          className="flex flex-wrap items-center gap-2 select-none"
         >
-          <RefreshCw size={13} className={isSyncing ? 'animate-spin text-[#E05252]' : 'text-[#A5A5A0]'} />
-          <span>{isSyncing ? 'Syncing...' : 'Sync Bridge'}</span>
-        </button>
-      </div>
+          <SessionSelector
+            compact
+            projects={projects}
+            sessions={sessions}
+            selectedProjectId={selectedProjectId}
+            selectedSessionId={selectedSessionId}
+            onSelectProject={setSelectedProjectId}
+            onSelectSession={setSelectedSessionId}
+          />
 
+          <button
+            type="button"
+            onClick={refreshBridgeData}
+            disabled={isSyncing}
+            data-testid="sync-bridge-btn"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16161A] hover:bg-[#1E1E24] border border-white/[0.11] text-[#F4F4F5] font-medium text-xs transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw size={12} className={isSyncing ? 'animate-spin text-[#FF6E42]' : 'text-[#A1A1AA]'} />
+            <span>{isSyncing ? 'Syncing...' : 'Sync Bridge'}</span>
+          </button>
+        </div>
+      }
+    >
       {/* Main Connection & Diagnostics Overview Card */}
       <ConnectionStatusCard
         status={status}
@@ -322,6 +291,6 @@ export const BridgeManager: React.FC = () => {
           onStartTest={handleStartConnectionTest}
         />
       )}
-    </div>
+    </PageShell>
   );
 };

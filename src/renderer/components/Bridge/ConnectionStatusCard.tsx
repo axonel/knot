@@ -293,36 +293,38 @@ export const ConnectionStatusCard: React.FC<ConnectionStatusCardProps> = ({
 
       {/* Dispatched Task Detail Dialog */}
       {isDetailModalOpen && status?.latestDispatchedTask && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#000000]/80">
-          <div className="w-full max-w-lg bg-[#1B1D1F] border border-[#292C2F] rounded-xl p-5 space-y-3 shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#292C2F] pb-2">
-              <h4 className="text-sm font-semibold text-[#F0F0ED]">Latest Dispatched Task</h4>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#09090B]/80 backdrop-blur-xs">
+          <div className="w-full max-w-lg bg-[#111113] border border-white/[0.11] rounded-xl p-5 space-y-3 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/[0.06] pb-2.5">
+              <h4 className="text-sm font-semibold text-[#F4F4F5]">Latest Dispatched Task</h4>
               <button
+                type="button"
                 onClick={() => setIsDetailModalOpen(false)}
-                className="p-1 text-[#A5A5A0] hover:text-[#F0F0ED] transition-colors cursor-pointer"
+                className="p-1 text-[#71717A] hover:text-[#F4F4F5] transition-colors cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
-            <div className="space-y-2 font-mono text-xs text-[#F0F0ED]">
+            <div className="space-y-2 font-mono text-xs text-[#F4F4F5]">
               <div>
-                <span className="text-[#A5A5A0]">Task ID:</span> {status.latestDispatchedTask.taskId}
+                <span className="text-[#A1A1AA]">Task ID:</span> {status.latestDispatchedTask.taskId}
               </div>
               <div>
-                <span className="text-[#A5A5A0]">Dispatched At:</span>{' '}
+                <span className="text-[#A1A1AA]">Dispatched At:</span>{' '}
                 {new Date(status.latestDispatchedTask.timestamp).toLocaleString()}
               </div>
-              <div className="pt-2 border-t border-[#292C2F]">
-                <div className="text-[#A5A5A0] mb-1 font-sans">Full Task Summary:</div>
-                <div className="p-3 bg-[#000000] border border-[#292C2F] rounded-lg max-h-60 overflow-y-auto whitespace-pre-wrap leading-relaxed text-[#F0F0ED]">
+              <div className="pt-2 border-t border-white/[0.06]">
+                <div className="text-[#A1A1AA] mb-1.5 font-sans">Full Task Summary:</div>
+                <div className="p-3 bg-[#16161A] border border-white/[0.06] rounded-lg max-h-60 overflow-y-auto whitespace-pre-wrap leading-relaxed text-[#F4F4F5]">
                   {status.latestDispatchedTask.title}
                 </div>
               </div>
             </div>
             <div className="flex justify-end pt-2">
               <button
+                type="button"
                 onClick={() => setIsDetailModalOpen(false)}
-                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#292C2F] hover:bg-[#292C2F]/80 text-[#F0F0ED] transition-colors cursor-pointer"
+                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#16161A] border border-white/[0.11] hover:bg-[#1E1E24] text-[#F4F4F5] transition-colors cursor-pointer"
               >
                 Close
               </button>

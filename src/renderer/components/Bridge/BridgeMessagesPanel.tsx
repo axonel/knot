@@ -15,6 +15,7 @@ import {
   Code2,
 } from 'lucide-react';
 import type { Message, BridgeEvent } from '../../../shared/types.js';
+import { MarkdownContent, StatusBadge, CopyableMonoChip } from '../ui';
 
 interface BridgeMessagesPanelProps {
   projectId: string;
@@ -39,14 +40,12 @@ export const BridgeMessagesPanel: React.FC<BridgeMessagesPanelProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  // Filter messages based on tab
   const filteredMessages = messages.filter((m) => {
     if (activeFilter === 'inbound') return m.sender === 'chatgpt';
     if (activeFilter === 'outbound') return m.sender === 'knot' || m.sender === 'system' || m.sender === 'user';
     return true;
   });
 
-  // Filter rejected events
   const rejectedEvents = recentBridgeEvents.filter((e) => e.type === 'message-rejected');
 
   const toggleExpand = (id: string) => {
@@ -121,13 +120,11 @@ export const BridgeMessagesPanel: React.FC<BridgeMessagesPanelProps> = ({
   const getTypeBadge = (type: string) => {
     switch (type) {
       case 'handshake':
-        return 'bg-[#000000] text-[#E05252] border-[#E05252]/40';
+        return 'bg-[#F59E0B]/[0.10] text-[#F59E0B] border-[#F59E0B]/25';
       case 'task_proposal':
-        return 'bg-[#000000] text-[#F0F0ED] border-[#292C2F]';
-      case 'file_review':
-        return 'bg-[#000000] text-[#A5A5A0] border-[#292C2F]';
+        return 'bg-[#FF6E42]/[0.10] text-[#FF6E42] border-[#FF6E42]/25';
       default:
-        return 'bg-[#000000] text-[#A5A5A0] border-[#292C2F]';
+        return 'bg-[#111113] text-[#A1A1AA] border-white/[0.06]';
     }
   };
 
@@ -135,74 +132,79 @@ export const BridgeMessagesPanel: React.FC<BridgeMessagesPanelProps> = ({
   const outboundCount = messages.filter((m) => m.sender !== 'chatgpt').length;
 
   return (
-    <div className="rounded-xl border border-[#292C2F] bg-[#1B1D1F] p-4.5 space-y-4 select-none flex flex-col">
+    <div className="rounded-xl border border-white/[0.06] bg-[#111113] p-5 space-y-4 select-none flex flex-col">
       {/* Stream Header & Filters Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[#292C2F]">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-white/[0.06]">
         <div className="flex items-center gap-2.5">
-          <MessageSquare size={16} className="text-[#E05252]" />
-          <h3 className="text-sm font-semibold text-[#F0F0ED]">Bridge Message Stream</h3>
-          <span className="text-xs font-mono text-[#A5A5A0]">
+          <MessageSquare size={15} className="text-[#A1A1AA]" />
+          <h2 className="text-sm font-semibold text-[#F4F4F5]">Bridge Message Stream</h2>
+          <span className="text-xs font-mono text-[#71717A] tabular-nums">
             ({messages.length} total)
           </span>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex p-0.5 rounded-lg bg-[#000000] border border-[#292C2F] text-xs">
+          <div className="flex p-0.5 rounded-lg bg-[#16161A] border border-white/[0.06] text-xs">
             <button
+              type="button"
               onClick={() => setActiveFilter('all')}
               data-testid="filter-all-btn"
-              className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer tabular-nums ${
                 activeFilter === 'all'
-                  ? 'bg-[#292C2F] text-[#F0F0ED] font-semibold'
-                  : 'text-[#A5A5A0] hover:text-[#F0F0ED]'
+                  ? 'bg-[#1E1E24] text-[#F4F4F5] font-semibold'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
               }`}
             >
               All ({messages.length})
             </button>
             <button
+              type="button"
               onClick={() => setActiveFilter('inbound')}
               data-testid="filter-inbound-btn"
-              className={`px-3 py-1 rounded-md transition-colors flex items-center gap-1 cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md transition-colors flex items-center gap-1 cursor-pointer tabular-nums ${
                 activeFilter === 'inbound'
-                  ? 'bg-[#292C2F] text-[#F0F0ED] font-semibold'
-                  : 'text-[#A5A5A0] hover:text-[#F0F0ED]'
+                  ? 'bg-[#1E1E24] text-[#F4F4F5] font-semibold'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
               }`}
             >
-              <ArrowDownLeft size={12} className="text-[#E05252]" />
+              <ArrowDownLeft size={12} className="text-[#22C55E]" />
               <span>Inbound ({inboundCount})</span>
             </button>
             <button
+              type="button"
               onClick={() => setActiveFilter('outbound')}
               data-testid="filter-outbound-btn"
-              className={`px-3 py-1 rounded-md transition-colors flex items-center gap-1 cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md transition-colors flex items-center gap-1 cursor-pointer tabular-nums ${
                 activeFilter === 'outbound'
-                  ? 'bg-[#292C2F] text-[#F0F0ED] font-semibold'
-                  : 'text-[#A5A5A0] hover:text-[#F0F0ED]'
+                  ? 'bg-[#1E1E24] text-[#F4F4F5] font-semibold'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
               }`}
             >
-              <ArrowUpRight size={12} />
+              <ArrowUpRight size={12} className="text-[#A1A1AA]" />
               <span>Outbound ({outboundCount})</span>
             </button>
             {rejectedEvents.length > 0 && (
               <button
+                type="button"
                 onClick={() => setActiveFilter('rejected')}
                 data-testid="filter-rejected-btn"
-                className={`px-3 py-1 rounded-md transition-colors flex items-center gap-1 cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md transition-colors flex items-center gap-1 cursor-pointer tabular-nums ${
                   activeFilter === 'rejected'
-                    ? 'bg-[#E05252] text-[#F0F0ED] font-semibold'
-                    : 'text-[#E05252] hover:text-[#F0F0ED]'
+                    ? 'bg-[#EF4444]/[0.18] text-[#EF4444] font-semibold'
+                    : 'text-[#EF4444] hover:bg-[#EF4444]/[0.10]'
                 }`}
               >
                 <span>Rejected ({rejectedEvents.length})</span>
               </button>
             )}
             <button
+              type="button"
               onClick={() => setActiveFilter('canonical')}
               data-testid="filter-canonical-btn"
-              className={`px-3 py-1 rounded-md transition-colors flex items-center gap-1 cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md transition-colors flex items-center gap-1 cursor-pointer ${
                 activeFilter === 'canonical'
-                  ? 'bg-[#292C2F] text-[#F0F0ED] font-semibold'
-                  : 'text-[#A5A5A0] hover:text-[#F0F0ED]'
+                  ? 'bg-[#1E1E24] text-[#F4F4F5] font-semibold'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
               }`}
             >
               <FileText size={12} />
@@ -211,13 +213,14 @@ export const BridgeMessagesPanel: React.FC<BridgeMessagesPanelProps> = ({
           </div>
 
           <button
+            type="button"
             onClick={onRefresh}
             title="Refresh Messages"
             aria-label="Refresh Messages"
             data-testid="refresh-messages-btn"
-            className="p-1.5 rounded-lg bg-[#000000] border border-[#292C2F] text-[#A5A5A0] hover:text-[#F0F0ED] hover:bg-[#292C2F] transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg bg-[#16161A] border border-white/[0.11] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors cursor-pointer"
           >
-            <RefreshCw size={14} />
+            <RefreshCw size={13} />
           </button>
         </div>
       </div>
@@ -225,11 +228,11 @@ export const BridgeMessagesPanel: React.FC<BridgeMessagesPanelProps> = ({
       {/* Message List Stream Area */}
       <div
         data-testid="bridge-messages-container"
-        className="space-y-3 min-h-[240px] max-h-[460px] overflow-y-auto pr-1 select-text"
+        className="space-y-3 min-h-[220px] max-h-[480px] overflow-y-auto pr-1 select-text"
       >
         {activeFilter === 'rejected' ? (
           rejectedEvents.length === 0 ? (
-            <div className="py-12 text-center text-xs text-[#A5A5A0] font-mono italic">
+            <div className="py-12 text-center text-xs text-[#71717A] font-mono">
               No rejected messages. All inbound files adhered to protocol v1.
             </div>
           ) : (
@@ -237,18 +240,18 @@ export const BridgeMessagesPanel: React.FC<BridgeMessagesPanelProps> = ({
               {rejectedEvents.map((evt, idx) => (
                 <div
                   key={idx}
-                  className="p-3.5 rounded-lg bg-[#000000] border border-[#E05252] space-y-2 text-xs"
+                  className="p-3.5 rounded-lg bg-[#EF4444]/[0.08] border border-[#EF4444]/30 space-y-2 text-xs"
                 >
-                  <div className="flex items-center justify-between text-[#E05252] font-semibold">
+                  <div className="flex items-center justify-between text-[#EF4444] font-semibold">
                     <span className="flex items-center gap-1.5">
                       <AlertTriangle size={14} />
                       Rejected File: {(evt.data?.filename as string) || 'Unknown'}
                     </span>
-                    <span className="text-[10px] font-mono text-[#A5A5A0]">
+                    <span className="text-[11px] font-mono text-[#A1A1AA] tabular-nums">
                       {new Date(evt.timestamp).toLocaleTimeString()}
                     </span>
                   </div>
-                  <div className="text-[11px] font-mono text-[#F0F0ED] bg-[#1B1D1F] p-2.5 rounded border border-[#292C2F]">
+                  <div className="text-[11px] font-mono text-[#F4F4F5] bg-[#16161A] p-2.5 rounded border border-white/[0.06]">
                     Reason: {String(evt.data?.reason || 'Validation error')}
                   </div>
                 </div>
@@ -256,34 +259,44 @@ export const BridgeMessagesPanel: React.FC<BridgeMessagesPanelProps> = ({
             </div>
           )
         ) : activeFilter === 'canonical' ? (
-          /* Canonical Markdown View */
-          <div className="p-4 rounded-lg bg-[#000000] border border-[#292C2F] space-y-3 font-mono">
-            <div className="flex items-center justify-between border-b border-[#292C2F] pb-2 text-xs text-[#A5A5A0]">
-              <span className="flex items-center gap-1.5 font-semibold text-[#F0F0ED]">
-                <FileText size={14} className="text-[#E05252]" />
+          /* Canonical Single-Writer View rendered with MarkdownContent */
+          <div className="p-4 rounded-xl bg-[#09090B] border border-white/[0.06] space-y-3">
+            <div className="flex items-center justify-between border-b border-white/[0.06] pb-2.5 text-xs text-[#A1A1AA]">
+              <span className="flex items-center gap-1.5 font-semibold text-[#F4F4F5] font-mono">
+                <FileText size={14} className="text-[#A1A1AA]" />
                 conversation.md (Canonical Single-Writer View)
               </span>
-              <span className="text-[10px] text-[#A5A5A0]">Knot Exclusive Writer</span>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
+                Knot Exclusive Writer
+              </span>
             </div>
             {messages.length === 0 ? (
-              <div className="text-xs text-[#A5A5A0] py-8 text-center italic">
+              <div className="text-xs text-[#71717A] py-8 text-center">
                 No conversation history yet. Send a message to ChatGPT or run a connection test.
               </div>
             ) : (
-              <div className="space-y-3.5 text-xs">
+              <div className="space-y-3 text-xs">
                 {messages.map((m) => (
                   <div
                     key={m.id}
-                    className="p-3 rounded-lg bg-[#1B1D1F] border border-[#292C2F] space-y-1.5"
+                    className="p-3.5 rounded-lg bg-[#16161A] border border-white/[0.06] space-y-2"
                   >
-                    <div className="flex items-center justify-between text-[11px] text-[#A5A5A0] border-b border-[#292C2F] pb-1">
-                      <span className="font-semibold text-[#F0F0ED]">
-                        ### [{m.sequence}] {m.sender.toUpperCase()} ({m.messageType})
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#A1A1AA] border-b border-white/[0.06] pb-1.5">
+                      <div className="flex items-center gap-2 font-mono">
+                        <span className="text-[#71717A] tabular-nums">#{m.sequence}</span>
+                        <span className="font-semibold text-[#F4F4F5]">
+                          {m.sender.toUpperCase()}
+                        </span>
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded border ${getTypeBadge(m.messageType)}`}>
+                          {m.messageType}
+                        </span>
+                      </div>
+                      <span className="font-mono text-[#71717A] tabular-nums">
+                        {new Date(m.createdAt).toLocaleString()}
                       </span>
-                      <span>{new Date(m.createdAt).toLocaleString()}</span>
                     </div>
-                    <div className="whitespace-pre-wrap text-[#F0F0ED] text-[11px] leading-relaxed pt-1">
-                      {m.contentMarkdown}
+                    <div className="max-w-[74ch]">
+                      <MarkdownContent content={m.contentMarkdown} />
                     </div>
                   </div>
                 ))}
@@ -291,8 +304,8 @@ export const BridgeMessagesPanel: React.FC<BridgeMessagesPanelProps> = ({
             )}
           </div>
         ) : filteredMessages.length === 0 ? (
-          <div className="py-14 text-center text-xs text-[#A5A5A0] font-mono space-y-1.5">
-            <div className="text-[#F0F0ED] font-semibold">No messages in this view.</div>
+          <div className="py-12 text-center text-xs text-[#71717A] space-y-1.5">
+            <div className="text-[#F4F4F5] font-semibold">No messages in this view.</div>
             <div className="text-[11px]">
               Use the composer below to send an outbound message, or trigger a handshake test.
             </div>
@@ -302,50 +315,41 @@ export const BridgeMessagesPanel: React.FC<BridgeMessagesPanelProps> = ({
             const isExpanded = expandedMessageIds.has(msg.id);
             const isDetailsExpanded = expandedDetailsIds.has(msg.id);
             const isChatGPT = msg.sender === 'chatgpt';
-            const isKnot = msg.sender === 'knot';
             const isLong = msg.contentMarkdown.length > 220;
+            const visibleContent =
+              isExpanded || !isLong
+                ? msg.contentMarkdown
+                : `${msg.contentMarkdown.slice(0, 220)}...`;
 
             return (
               <div
                 key={msg.id}
                 data-testid={`message-item-${msg.id}`}
-                className={`p-3.5 rounded-lg border transition-all ${
+                className={`p-3.5 rounded-xl border transition-colors ${
                   isChatGPT
-                    ? 'bg-[#000000] border-l-4 border-l-[#E05252] border-t-[#292C2F] border-r-[#292C2F] border-b-[#292C2F]'
-                    : 'bg-[#1B1D1F] border-l-4 border-l-[#292C2F] border-t-[#292C2F] border-r-[#292C2F] border-b-[#292C2F]'
+                    ? 'bg-[#16161A] border-white/[0.11]'
+                    : 'bg-[#111113] border-white/[0.06]'
                 }`}
               >
                 {/* Header row */}
                 <div className="flex items-center justify-between gap-2 text-xs flex-wrap">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-[10px] text-[#A5A5A0] font-bold">
+                    <span className="font-mono text-[11px] text-[#71717A] font-semibold tabular-nums">
                       #{msg.sequence}
                     </span>
 
-                    {/* Sender and Direction Badge */}
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold border ${
+                    <StatusBadge
+                      status={isChatGPT ? 'ready' : 'idle'}
+                      label={
                         isChatGPT
-                          ? 'bg-[#000000] text-[#E05252] border-[#E05252]/40'
-                          : isKnot
-                          ? 'bg-[#000000] text-[#F0F0ED] border-[#292C2F]'
-                          : 'bg-[#000000] text-[#A5A5A0] border-[#292C2F]'
-                      }`}
-                    >
-                      {isChatGPT ? (
-                        <>
-                          <ArrowDownLeft size={12} className="text-[#E05252]" />
-                          ChatGPT (Inbound)
-                        </>
-                      ) : (
-                        <>
-                          <ArrowUpRight size={12} />
-                          {msg.sender === 'knot' ? 'Knot (Outbound)' : `${msg.sender} (Outbound)`}
-                        </>
-                      )}
-                    </span>
+                          ? 'ChatGPT (Inbound)'
+                          : msg.sender === 'knot'
+                          ? 'Knot (Outbound)'
+                          : `${msg.sender} (Outbound)`
+                      }
+                      size="sm"
+                    />
 
-                    {/* Message Type Badge */}
                     <span
                       className={`text-[10px] font-mono px-2 py-0.5 rounded border ${getTypeBadge(
                         msg.messageType
@@ -356,19 +360,20 @@ export const BridgeMessagesPanel: React.FC<BridgeMessagesPanelProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-mono text-[#A5A5A0] flex items-center gap-1">
+                    <span className="text-[11px] font-mono text-[#71717A] flex items-center gap-1 tabular-nums">
                       <Clock size={11} />
                       {new Date(msg.createdAt).toLocaleTimeString()}
                     </span>
 
                     <button
+                      type="button"
                       onClick={() => handleCopyMessage(msg.id, msg.contentMarkdown)}
                       title="Copy Message Text"
                       aria-label="Copy Message Text"
-                      className="p-1 text-[#A5A5A0] hover:text-[#F0F0ED] transition-colors cursor-pointer"
+                      className="p-1 rounded text-[#71717A] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors cursor-pointer"
                     >
                       {copiedId === msg.id ? (
-                        <Check size={13} className="text-[#E05252]" />
+                        <Check size={13} className="text-[#22C55E]" />
                       ) : (
                         <Copy size={13} />
                       )}
@@ -376,9 +381,10 @@ export const BridgeMessagesPanel: React.FC<BridgeMessagesPanelProps> = ({
 
                     {isLong && (
                       <button
+                        type="button"
                         onClick={() => toggleExpand(msg.id)}
                         data-testid={`toggle-expand-${msg.id}`}
-                        className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono text-[#A5A5A0] hover:text-[#F0F0ED] hover:bg-[#292C2F] transition-colors cursor-pointer"
+                        className="flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors cursor-pointer"
                         title={isExpanded ? 'Collapse Message' : 'Expand Message'}
                       >
                         {isExpanded ? (
@@ -397,50 +403,54 @@ export const BridgeMessagesPanel: React.FC<BridgeMessagesPanelProps> = ({
                   </div>
                 </div>
 
-                {/* Content body with markdown formatting support */}
-                <div className="mt-2.5 text-xs text-[#F0F0ED] font-mono leading-relaxed whitespace-pre-wrap select-text">
-                  {isExpanded || !isLong
-                    ? msg.contentMarkdown
-                    : `${msg.contentMarkdown.slice(0, 220)}...`}
+                {/* Rendered Markdown Content */}
+                <div className="mt-2.5 max-w-[74ch] select-text">
+                  <MarkdownContent content={visibleContent} />
                 </div>
 
-                {/* Technical Metadata Disclosure */}
-                <div className="mt-2.5 pt-2 border-t border-[#292C2F] flex flex-col gap-1 text-[10px] font-mono">
-                  <div className="flex items-center justify-between">
+                {/* Technical Protocol Inspector Disclosure */}
+                <div className="mt-2.5 pt-2 border-t border-white/[0.06] flex flex-col gap-1.5 text-[11px] font-mono">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <button
+                      type="button"
                       onClick={() => toggleDetails(msg.id)}
-                      className="text-[#A5A5A0] hover:text-[#F0F0ED] flex items-center gap-1 transition-colors cursor-pointer"
+                      className="text-[#A1A1AA] hover:text-[#F4F4F5] flex items-center gap-1 transition-colors cursor-pointer"
                     >
-                      <Code2 size={11} />
+                      <Code2 size={12} />
                       <span>{isDetailsExpanded ? 'Hide Details' : 'Show Technical Details'}</span>
                     </button>
                     {msg.correlationId && !isDetailsExpanded && (
-                      <span className="text-[#A5A5A0] truncate max-w-[200px]">
-                        Corr: {msg.correlationId}
-                      </span>
+                      <CopyableMonoChip
+                        label="Corr"
+                        value={msg.correlationId}
+                        maxWidthClass="max-w-[200px]"
+                      />
                     )}
                   </div>
 
                   {isDetailsExpanded && (
-                    <div className="p-2 rounded bg-[#000000] border border-[#292C2F] space-y-1 text-[#A5A5A0] mt-1">
-                      <div>
-                        <strong className="text-[#F0F0ED]">Message ID:</strong> {msg.id}
+                    <div className="p-2.5 rounded-lg bg-[#09090B] border border-white/[0.06] space-y-1.5 text-[#A1A1AA] text-[11px]">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <CopyableMonoChip label="Message ID" value={msg.id} maxWidthClass="max-w-full" />
+                        {msg.correlationId && (
+                          <CopyableMonoChip
+                            label="Correlation ID"
+                            value={msg.correlationId}
+                            maxWidthClass="max-w-full"
+                          />
+                        )}
                       </div>
-                      {msg.correlationId && (
-                        <div>
-                          <strong className="text-[#F0F0ED]">Correlation ID:</strong>{' '}
-                          {msg.correlationId}
-                        </div>
-                      )}
-                      <div>
-                        <strong className="text-[#F0F0ED]">Timestamp:</strong> {msg.createdAt}
-                      </div>
-                      <div>
-                        <strong className="text-[#F0F0ED]">Sender:</strong> {msg.sender}
-                      </div>
-                      <div>
-                        <strong className="text-[#F0F0ED]">Direction:</strong>{' '}
-                        {isChatGPT ? 'Inbound' : 'Outbound'}
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-[#71717A] tabular-nums">
+                        <span>
+                          <strong className="text-[#A1A1AA]">Timestamp:</strong> {msg.createdAt}
+                        </span>
+                        <span>
+                          <strong className="text-[#A1A1AA]">Sender:</strong> {msg.sender}
+                        </span>
+                        <span>
+                          <strong className="text-[#A1A1AA]">Direction:</strong>{' '}
+                          {isChatGPT ? 'Inbound' : 'Outbound'}
+                        </span>
                       </div>
                     </div>
                   )}
@@ -451,22 +461,22 @@ export const BridgeMessagesPanel: React.FC<BridgeMessagesPanelProps> = ({
         )}
       </div>
 
-      {/* Redesigned Outbound Message Composer */}
+      {/* Outbound Message Composer */}
       <form
         onSubmit={handleSendMessage}
         data-testid="outbound-composer-form"
-        className="pt-3.5 border-t border-[#292C2F] space-y-3"
+        className="pt-3.5 border-t border-white/[0.06] space-y-3"
       >
-        <div className="flex items-center justify-between text-xs text-[#A5A5A0] flex-wrap gap-2">
+        <div className="flex items-center justify-between text-xs text-[#A1A1AA] flex-wrap gap-2">
           <div className="flex items-center gap-2">
-            <ArrowUpRight size={14} className="text-[#E05252]" />
-            <span className="font-semibold text-[#F0F0ED]">Send Message to ChatGPT</span>
+            <ArrowUpRight size={14} className="text-[#A1A1AA]" />
+            <span className="font-semibold text-[#F4F4F5]">Send Message to ChatGPT</span>
           </div>
           <div className="flex items-center gap-2 text-[10px] font-mono">
-            <span className="bg-[#000000] px-2 py-0.5 rounded border border-[#292C2F] text-[#A5A5A0]">
+            <span className="bg-[#16161A] px-2 py-0.5 rounded border border-white/[0.06] text-[#A1A1AA]">
               type: message
             </span>
-            <span className="bg-[#000000] px-2 py-0.5 rounded border border-[#292C2F] text-[#A5A5A0]">
+            <span className="bg-[#16161A] px-2 py-0.5 rounded border border-white/[0.06] text-[#A1A1AA]">
               Atomic write: outbox/*.json
             </span>
           </div>
@@ -484,7 +494,6 @@ export const BridgeMessagesPanel: React.FC<BridgeMessagesPanelProps> = ({
           />
         </div>
 
-        {/* Feedback Alert if any */}
         {feedback && (
           <div
             data-testid="composer-feedback"

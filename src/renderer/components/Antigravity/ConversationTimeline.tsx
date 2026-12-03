@@ -11,6 +11,7 @@ import {
   Activity,
   Layers,
 } from 'lucide-react';
+import { MarkdownContent } from '../ui';
 
 export interface ActiveToolEvent {
   tool: AntigravityToolCall;
@@ -40,28 +41,28 @@ export const ConversationTimeline: React.FC<ConversationTimelineProps> = ({
     switch (sender) {
       case 'user':
         return (
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#E05252]">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F4F4F5]">
             <User size={13} />
             <span>You</span>
           </div>
         );
       case 'antigravity':
         return (
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#292C2F]">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#FF6E42]">
             <Sparkles size={13} />
             <span>Antigravity</span>
           </div>
         );
       case 'chatgpt':
         return (
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#22C55E]">
             <Bot size={13} />
             <span>ChatGPT (Bridge)</span>
           </div>
         );
       default:
         return (
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F0F0ED]/60">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#A1A1AA]">
             <Layers size={13} />
             <span className="capitalize">{sender}</span>
           </div>
@@ -71,29 +72,29 @@ export const ConversationTimeline: React.FC<ConversationTimelineProps> = ({
 
   const renderToolIcon = (name: string) => {
     if (name.includes('command') || name.includes('bash') || name.includes('terminal')) {
-      return <Terminal size={14} className="text-[#292C2F]" />;
+      return <Terminal size={14} className="text-[#A1A1AA]" />;
     }
-    return <FileCode size={14} className="text-[#292C2F]" />;
+    return <FileCode size={14} className="text-[#A1A1AA]" />;
   };
 
   return (
-    <div className="flex-1 flex flex-col rounded-xl border border-[#F0F0ED]/10 bg-[#1B1D1F]/30 overflow-hidden min-h-[400px]">
-      <div className="p-3 border-b border-[#F0F0ED]/10 bg-[#1B1D1F] flex items-center justify-between">
+    <div className="flex-1 flex flex-col rounded-xl border border-white/[0.06] bg-[#111113] overflow-hidden min-h-[400px]">
+      <div className="p-3 border-b border-white/[0.06] bg-[#16161A] flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Activity size={15} className="text-[#292C2F]" />
-          <h3 className="text-xs font-semibold text-[#F0F0ED]">Session Conversation Timeline</h3>
+          <Activity size={15} className="text-[#A1A1AA]" />
+          <h3 className="text-xs font-semibold text-[#F4F4F5]">Session Conversation Timeline</h3>
         </div>
-        <span className="text-[10px] font-mono text-[#F0F0ED]/40">
+        <span className="text-[11px] font-mono text-[#71717A] tabular-nums">
           {messages.length} messages
         </span>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4 font-sans text-xs">
         {messages.length === 0 && !isThinking && streamingText.length === 0 && activeTools.length === 0 && (
-          <div className="h-full flex flex-col items-center justify-center text-center p-8 text-[#F0F0ED]/40 space-y-2">
-            <Sparkles size={28} className="text-[#292C2F]/60 animate-pulse" />
-            <p className="text-xs">No conversation history in this session yet.</p>
-            <p className="text-[11px] text-[#F0F0ED]/30">
+          <div className="h-full flex flex-col items-center justify-center text-center p-8 text-[#71717A] space-y-2">
+            <Sparkles size={24} className="text-[#A1A1AA]" />
+            <p className="text-xs text-[#A1A1AA]">No conversation history in this session yet.</p>
+            <p className="text-[11px] text-[#71717A]">
               Type an instruction below to prompt the Antigravity agent.
             </p>
           </div>
@@ -110,21 +111,19 @@ export const ConversationTimeline: React.FC<ConversationTimelineProps> = ({
             >
               <div className="flex items-center gap-2">
                 {getSenderBadge(msg.sender)}
-                <span className="text-[10px] font-mono text-[#F0F0ED]/30">
+                <span className="text-[10px] font-mono text-[#71717A] tabular-nums">
                   {new Date(msg.createdAt).toLocaleTimeString()}
                 </span>
               </div>
 
               <div
-                className={`max-w-[85%] rounded-xl p-3.5 leading-relaxed break-words ${
+                className={`max-w-[74ch] rounded-xl p-3.5 leading-relaxed break-words border ${
                   isUser
-                    ? 'bg-[#292C2F] text-[#F0F0ED] shadow-sm'
-                    : 'bg-[#000000] border border-[#F0F0ED]/10 text-[#F0F0ED]/90 shadow-sm'
+                    ? 'bg-[#1E1E24] border-white/[0.11] text-[#F4F4F5]'
+                    : 'bg-[#16161A] border-white/[0.06] text-[#F4F4F5]'
                 }`}
               >
-                <div className="whitespace-pre-wrap font-sans text-xs">
-                  {msg.contentMarkdown}
-                </div>
+                <MarkdownContent content={msg.contentMarkdown} />
               </div>
             </div>
           );
@@ -136,24 +135,24 @@ export const ConversationTimeline: React.FC<ConversationTimelineProps> = ({
             {activeTools.map((t, idx) => (
               <div
                 key={idx}
-                className="rounded-lg border border-[#292C2F]/40 bg-[#000000] p-3 space-y-2 shadow-inner"
+                className="rounded-lg border border-white/[0.06] bg-[#16161A] p-3 space-y-2"
               >
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 font-mono text-xs font-medium text-[#F0F0ED]">
+                  <div className="flex items-center gap-2 font-mono text-xs font-medium text-[#F4F4F5]">
                     {renderToolIcon(t.tool.name)}
                     <span>{t.tool.name}</span>
                   </div>
                   <div>
                     {t.tool.status === 'done' ? (
-                      <span className="flex items-center gap-1 text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                      <span className="flex items-center gap-1 text-[10px] font-mono text-[#22C55E] bg-[#22C55E]/10 px-2 py-0.5 rounded border border-[#22C55E]/25">
                         <CheckCircle size={10} /> completed
                       </span>
                     ) : t.tool.status === 'denied' ? (
-                      <span className="flex items-center gap-1 text-[10px] font-mono text-[#E05252] bg-[#E05252]/10 px-2 py-0.5 rounded border border-[#E05252]/20">
+                      <span className="flex items-center gap-1 text-[10px] font-mono text-[#EF4444] bg-[#EF4444]/10 px-2 py-0.5 rounded border border-[#EF4444]/25">
                         <AlertTriangle size={10} /> denied
                       </span>
                     ) : (
-                      <span className="flex items-center gap-1 text-[10px] font-mono text-[#292C2F] bg-[#292C2F]/20 px-2 py-0.5 rounded border border-[#292C2F]/40 animate-pulse">
+                      <span className="flex items-center gap-1 text-[10px] font-mono text-[#F59E0B] bg-[#F59E0B]/10 px-2 py-0.5 rounded border border-[#F59E0B]/25">
                         <Activity size={10} className="animate-spin" /> executing...
                       </span>
                     )}
@@ -161,17 +160,17 @@ export const ConversationTimeline: React.FC<ConversationTimelineProps> = ({
                 </div>
 
                 {t.tool.parameters && Object.keys(t.tool.parameters).length > 0 && (
-                  <pre className="text-[11px] font-mono bg-[#1B1D1F]/60 p-2 rounded border border-[#F0F0ED]/5 text-[#F0F0ED]/70 overflow-x-auto max-h-32">
+                  <pre className="text-[11px] font-mono bg-[#09090B] p-2 rounded border border-white/[0.06] text-[#A1A1AA] overflow-x-auto max-h-32">
                     {JSON.stringify(t.tool.parameters, null, 2)}
                   </pre>
                 )}
 
                 {t.tool.output && (
                   <div className="space-y-1">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#F0F0ED]/40">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
                       Output:
                     </span>
-                    <pre className="text-[11px] font-mono bg-[#1B1D1F]/30 p-2 rounded text-[#F0F0ED]/80 overflow-x-auto max-h-36">
+                    <pre className="text-[11px] font-mono bg-[#09090B] p-2 rounded border border-white/[0.06] text-[#F4F4F5]/90 overflow-x-auto max-h-36">
                       {t.tool.output}
                     </pre>
                   </div>
@@ -185,19 +184,19 @@ export const ConversationTimeline: React.FC<ConversationTimelineProps> = ({
         {(isThinking || streamingText.length > 0) && (
           <div className="flex flex-col space-y-1.5 items-start">
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#292C2F]">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#FF6E42]">
                 <Sparkles size={13} className="animate-spin" />
                 <span>Antigravity (Streaming)</span>
               </div>
-              <span className="text-[10px] font-mono text-[#E05252] animate-pulse">
+              <span className="text-[10px] font-mono text-[#F59E0B] animate-pulse">
                 Thinking...
               </span>
             </div>
 
-            <div className="max-w-[85%] rounded-xl p-3.5 bg-[#000000] border border-[#292C2F]/40 text-[#F0F0ED]/90 shadow-sm space-y-2">
+            <div className="max-w-[74ch] rounded-xl p-3.5 bg-[#16161A] border border-white/[0.11] text-[#F4F4F5] space-y-2">
               <div className="whitespace-pre-wrap font-sans text-xs">
                 {streamingText}
-                <span className="inline-block w-1.5 h-3 ml-1 bg-[#E05252] animate-pulse" />
+                <span className="inline-block w-1.5 h-3 ml-1 bg-[#FF6E42] animate-pulse" />
               </div>
             </div>
           </div>

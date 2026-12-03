@@ -7,82 +7,69 @@ interface StatusPillProps {
 }
 
 export const StatusPill: React.FC<StatusPillProps> = ({ status, type = 'session' }) => {
-  let bgClass = 'bg-[#000000]';
-  let borderClass = 'border-[#F0F0ED]/20';
-  let textClass = 'text-[#F0F0ED]/70';
+  let badgeClass = 'bg-[#71717A]/[0.12] border-[#71717A]/25 text-[#A1A1AA]';
+  let dotClass = 'bg-[#71717A]';
   let label = status;
 
   if (type === 'session') {
     switch (status) {
       case 'active':
-        bgClass = 'bg-[#292C2F]/30';
-        borderClass = 'border-[#292C2F]';
-        textClass = 'text-[#F0F0ED] font-semibold';
+        badgeClass = 'bg-[#22C55E]/[0.12] border-[#22C55E]/30 text-[#22C55E] font-semibold';
+        dotClass = 'bg-[#22C55E]';
         label = 'Active';
         break;
       case 'paused':
-        bgClass = 'bg-[#E05252]/10';
-        borderClass = 'border-[#E05252]/50';
-        textClass = 'text-[#E05252] font-semibold';
+        badgeClass = 'bg-[#F59E0B]/[0.12] border-[#F59E0B]/30 text-[#F59E0B] font-semibold';
+        dotClass = 'bg-[#F59E0B]';
         label = 'Paused';
         break;
       case 'completed':
-        bgClass = 'bg-[#292C2F]/20';
-        borderClass = 'border-[#292C2F]/40';
-        textClass = 'text-[#F0F0ED]/80';
+        badgeClass = 'bg-[#22C55E]/[0.10] border-[#22C55E]/25 text-[#22C55E]';
+        dotClass = 'bg-[#22C55E]';
         label = 'Completed';
         break;
       case 'archived':
-        bgClass = 'bg-[#000000]';
-        borderClass = 'border-[#F0F0ED]/10';
-        textClass = 'text-[#F0F0ED]/40';
+        badgeClass = 'bg-[#71717A]/[0.12] border-[#71717A]/25 text-[#71717A]';
+        dotClass = 'bg-[#71717A]';
         label = 'Archived';
         break;
     }
   } else {
-    // Task status
     switch (status) {
       case 'running':
-        bgClass = 'bg-[#292C2F]/40';
-        borderClass = 'border-[#292C2F]';
-        textClass = 'text-[#F0F0ED] font-semibold';
+        badgeClass = 'bg-[#22C55E]/[0.12] border-[#22C55E]/30 text-[#22C55E] font-semibold';
+        dotClass = 'bg-[#22C55E]';
         label = 'Running';
         break;
       case 'queued':
-        bgClass = 'bg-[#E05252]/10';
-        borderClass = 'border-[#E05252]/40';
-        textClass = 'text-[#E05252]';
+        badgeClass = 'bg-[#F59E0B]/[0.12] border-[#F59E0B]/30 text-[#F59E0B]';
+        dotClass = 'bg-[#F59E0B]';
         label = 'Queued';
         break;
       case 'succeeded':
-        bgClass = 'bg-[#292C2F]/20';
-        borderClass = 'border-[#292C2F]/30';
-        textClass = 'text-[#F0F0ED]/80';
+        badgeClass = 'bg-[#22C55E]/[0.12] border-[#22C55E]/30 text-[#22C55E]';
+        dotClass = 'bg-[#22C55E]';
         label = 'Succeeded';
         break;
       case 'failed':
-        bgClass = 'bg-[#E05252]/20';
-        borderClass = 'border-[#E05252]';
-        textClass = 'text-[#E05252] font-bold';
+        badgeClass = 'bg-[#EF4444]/[0.14] border-[#EF4444]/35 text-[#EF4444] font-semibold';
+        dotClass = 'bg-[#EF4444]';
         label = 'Failed';
         break;
       case 'cancelled':
-        bgClass = 'bg-[#000000]';
-        borderClass = 'border-[#F0F0ED]/10';
-        textClass = 'text-[#F0F0ED]/40';
+        badgeClass = 'bg-[#71717A]/[0.12] border-[#71717A]/25 text-[#71717A]';
+        dotClass = 'bg-[#71717A]';
         label = 'Cancelled';
         break;
       case 'awaiting_approval':
       case 'needs_attention':
-        bgClass = 'bg-[#E05252]/15';
-        borderClass = 'border-[#E05252]';
-        textClass = 'text-[#E05252]';
+        badgeClass = 'bg-[#F59E0B]/[0.12] border-[#F59E0B]/30 text-[#F59E0B] font-semibold';
+        dotClass = 'bg-[#F59E0B]';
         label = status === 'awaiting_approval' ? 'Approval' : 'Attention';
         break;
       case 'approved':
-        bgClass = 'bg-[#292C2F]/30';
-        borderClass = 'border-[#292C2F]/50';
-        textClass = 'text-[#F0F0ED]';
+        badgeClass = 'bg-[#22C55E]/[0.12] border-[#22C55E]/30 text-[#22C55E]';
+        dotClass = 'bg-[#22C55E]';
         label = 'Approved';
         break;
     }
@@ -91,10 +78,10 @@ export const StatusPill: React.FC<StatusPillProps> = ({ status, type = 'session'
   return (
     <span
       data-testid="status-pill"
-      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider border ${bgClass} ${borderClass} ${textClass}`}
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-mono tracking-wide border ${badgeClass}`}
     >
-      <span className="w-1.5 h-1.5 rounded-full mr-1.5 bg-current opacity-80" />
-      {label}
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} aria-hidden="true" />
+      <span>{label}</span>
     </span>
   );
 };

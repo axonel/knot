@@ -16,6 +16,7 @@ import {
   AlertCircle,
   X,
 } from 'lucide-react';
+import { PageShell, Checkbox, StatusBadge, CopyableMonoChip } from '../ui';
 
 interface ProjectDetailProps {
   project: Project;
@@ -114,100 +115,94 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Breadcrumb & Project Header */}
-      <div className="space-y-3 pb-5 border-b border-[#F0F0ED]/10">
-        <button
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F0F0ED]/60 hover:text-[#F0F0ED] transition-colors cursor-pointer"
-        >
-          <ArrowLeft size={14} />
-          <span>All Projects</span>
-        </button>
-
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold tracking-tight text-[#F0F0ED]">
-                {project.name}
-              </h2>
-              {project.archivedAt && (
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#E05252]/20 border border-[#E05252] text-[#E05252] uppercase tracking-wider">
-                  Archived
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#F0F0ED]/60 font-mono">
-              {project.repositoryPath && (
-                <span className="flex items-center gap-1">
-                  <FolderOpen size={13} className="text-[#292C2F]" />
-                  <span>{project.repositoryPath}</span>
-                </span>
-              )}
-              {project.repositoryRemote && (
-                <span className="flex items-center gap-1">
-                  <ExternalLink size={13} className="text-[#E05252]" />
-                  <span>{project.repositoryRemote}</span>
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={handleToggleArchiveProject}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#F0F0ED]/10 hover:border-[#F0F0ED]/30 text-xs text-[#F0F0ED]/70 hover:text-[#F0F0ED] transition-colors cursor-pointer"
-            >
-              {project.archivedAt ? <ArchiveRestore size={14} /> : <Archive size={14} />}
-              <span>{project.archivedAt ? 'Unarchive' : 'Archive'}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Sessions Section Bar */}
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h3 className="text-sm font-semibold text-[#F0F0ED]">Agent Sessions</h3>
-          <p className="text-xs text-[#F0F0ED]/60">
-            Independent execution threads, agent discussions, and task states.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <label className="flex items-center gap-2 text-xs text-[#F0F0ED]/70 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={includeArchived}
-              onChange={(e) => setIncludeArchived(e.target.checked)}
-              className="rounded border-[#F0F0ED]/20 bg-[#000000] text-[#292C2F] focus:ring-0 focus:ring-offset-0"
-            />
-            <span>Show archived</span>
-          </label>
+    <PageShell
+      title={project.name}
+      subtitle="Independent execution threads, agent discussions, and task states."
+      status={
+        project.archivedAt ? (
+          <StatusBadge status="stopped" label="Archived" />
+        ) : (
+          <StatusBadge status="live" label={`${sessions.length} ${sessions.length === 1 ? 'Session' : 'Sessions'}`} />
+        )
+      }
+      actions={
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.11] bg-[#16161A] hover:bg-[#1E1E24] text-xs font-medium text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors cursor-pointer"
+          >
+            <ArrowLeft size={13} />
+            <span>All Projects</span>
+          </button>
 
           <button
+            type="button"
+            onClick={handleToggleArchiveProject}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.11] bg-[#16161A] hover:bg-[#1E1E24] text-xs font-medium text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors cursor-pointer"
+          >
+            {project.archivedAt ? <ArchiveRestore size={13} /> : <Archive size={13} />}
+            <span>{project.archivedAt ? 'Unarchive' : 'Archive'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               setError(null);
               setIsModalOpen(true);
             }}
             data-testid="new-session-btn"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#292C2F] text-[#F0F0ED] hover:bg-[#292C2F]/80 transition-colors shadow-sm cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#FF6E42] text-[#09090B] hover:bg-[#ff825c] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42]"
           >
             <Plus size={14} />
             <span>New Session</span>
           </button>
         </div>
+      }
+    >
+      {/* Repository Metadata Strip */}
+      {(project.repositoryPath || project.repositoryRemote) && (
+        <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 rounded-lg bg-[#111113] border border-white/[0.06] text-xs font-mono">
+          {project.repositoryPath && (
+            <div className="flex items-center gap-2 min-w-0">
+              <FolderOpen size={13} className="text-[#71717A] shrink-0" />
+              <CopyableMonoChip value={project.repositoryPath} maxWidthClass="max-w-[340px]" />
+            </div>
+          )}
+          {project.repositoryRemote && (
+            <div className="flex items-center gap-2 min-w-0 text-[#A1A1AA]">
+              <ExternalLink size={13} className="text-[#71717A] shrink-0" />
+              <span className="truncate">{project.repositoryRemote}</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Sessions Section Bar */}
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h2 className="text-sm font-semibold text-[#F4F4F5]">Agent Sessions</h2>
+          <p className="text-xs text-[#A1A1AA]">
+            Select a session to inspect messages, background tasks, and runtime events.
+          </p>
+        </div>
+
+        <Checkbox
+          checked={includeArchived}
+          onCheckedChange={setIncludeArchived}
+          label="Show archived"
+        />
       </div>
 
       {/* Global Error Banner */}
       {error && (
-        <div className="flex items-center gap-2.5 p-3 rounded-lg bg-[#1B1D1F] border border-[#E05252]/50 text-xs text-[#E05252]">
+        <div className="flex items-center gap-2.5 p-3 rounded-lg bg-[#EF4444]/[0.12] border border-[#EF4444]/30 text-xs text-[#EF4444]">
           <AlertCircle size={15} className="shrink-0" />
           <span className="flex-1">{error}</span>
           <button
+            type="button"
             onClick={() => setError(null)}
-            className="text-[#F0F0ED]/40 hover:text-[#F0F0ED] transition-colors"
+            className="text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors cursor-pointer"
           >
             <X size={14} />
           </button>
@@ -216,49 +211,55 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({
 
       {/* Sessions List */}
       {isLoading ? (
-        <div className="p-8 text-center text-xs text-[#F0F0ED]/40 font-mono">
+        <div className="p-8 text-center text-xs text-[#71717A] font-mono rounded-xl border border-white/[0.06] bg-[#111113]">
           Loading sessions...
         </div>
       ) : sessions.length === 0 ? (
-        /* Empty State */
-        <div className="p-10 text-center rounded-xl border border-dashed border-[#F0F0ED]/10 bg-[#1B1D1F]/30 space-y-3">
-          <div className="w-10 h-10 mx-auto rounded-full bg-[#000000] border border-[#F0F0ED]/10 flex items-center justify-center text-[#292C2F]">
-            <MessageSquare size={20} />
+        <div className="p-10 text-center rounded-xl border border-dashed border-white/[0.11] bg-[#111113] space-y-3">
+          <div className="w-10 h-10 mx-auto rounded-lg bg-[#16161A] border border-white/[0.06] flex items-center justify-center text-[#A1A1AA]">
+            <MessageSquare size={18} />
           </div>
           <div className="space-y-1">
-            <h4 className="text-sm font-semibold text-[#F0F0ED]">No sessions yet</h4>
-            <p className="text-xs text-[#F0F0ED]/60 max-w-sm mx-auto">
+            <h3 className="text-sm font-semibold text-[#F4F4F5]">No sessions yet</h3>
+            <p className="text-xs text-[#A1A1AA] max-w-sm mx-auto">
               Create a new session to record conversations, tasks, and telemetry for this project.
             </p>
           </div>
           <button
+            type="button"
             onClick={() => setIsModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#292C2F] text-[#F0F0ED] hover:bg-[#292C2F]/80 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#16161A] border border-white/[0.11] text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors cursor-pointer"
           >
             <Plus size={14} />
             <span>Create Session</span>
           </button>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {sessions.map((session) => (
             <div
               key={session.id}
               onClick={() => onSelectSession(session.id)}
-              className="group p-4 rounded-xl border border-[#F0F0ED]/10 bg-[#1B1D1F]/60 hover:bg-[#1B1D1F] hover:border-[#292C2F]/50 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              className="group p-4 rounded-xl border border-white/[0.06] bg-[#111113] hover:bg-[#16161A] hover:border-white/[0.14] transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="space-y-1.5 min-w-0">
                 <div className="flex items-center gap-2.5">
-                  <h4 className="text-sm font-semibold text-[#F0F0ED] truncate group-hover:text-[#F0F0ED]">
+                  <h3 className="text-sm font-semibold text-[#F4F4F5] truncate">
                     {session.title}
-                  </h4>
+                  </h3>
                   <StatusPill status={session.status} type="session" />
                 </div>
 
-                <div className="flex items-center gap-4 text-xs text-[#F0F0ED]/50 font-mono">
+                <div className="flex items-center gap-4 text-xs text-[#71717A] font-mono tabular-nums">
                   <span className="flex items-center gap-1">
                     <Clock size={12} />
-                    <span>Last active {new Date(session.lastActivityAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                    <span>
+                      Last active{' '}
+                      {new Date(session.lastActivityAt).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
                   </span>
                   <span>Created {new Date(session.createdAt).toLocaleDateString()}</span>
                 </div>
@@ -269,17 +270,19 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({
                 {session.status === 'active' && (
                   <>
                     <button
+                      type="button"
                       onClick={(e) => handleStatusTransition(e, session.id, 'paused')}
                       title="Pause Session"
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-[#000000] border border-[#E05252]/40 text-[#E05252] hover:bg-[#E05252]/10 transition-colors cursor-pointer"
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-[#F59E0B]/[0.08] border border-[#F59E0B]/30 text-[#F59E0B] hover:bg-[#F59E0B]/[0.15] transition-colors cursor-pointer"
                     >
                       <Pause size={12} />
                       <span>Pause</span>
                     </button>
                     <button
+                      type="button"
                       onClick={(e) => handleStatusTransition(e, session.id, 'completed')}
                       title="Mark Completed"
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-[#000000] border border-[#292C2F] text-[#F0F0ED]/80 hover:bg-[#292C2F]/20 transition-colors cursor-pointer"
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-[#16161A] border border-white/[0.11] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors cursor-pointer"
                     >
                       <CheckCircle2 size={12} />
                       <span>Complete</span>
@@ -290,17 +293,19 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({
                 {session.status === 'paused' && (
                   <>
                     <button
+                      type="button"
                       onClick={(e) => handleStatusTransition(e, session.id, 'active')}
                       title="Resume Session"
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-[#292C2F] text-[#F0F0ED] hover:bg-[#292C2F]/80 transition-colors cursor-pointer"
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-[#22C55E]/[0.12] border border-[#22C55E]/30 text-[#22C55E] hover:bg-[#22C55E]/20 transition-colors cursor-pointer"
                     >
                       <Play size={12} />
                       <span>Resume</span>
                     </button>
                     <button
+                      type="button"
                       onClick={(e) => handleStatusTransition(e, session.id, 'completed')}
                       title="Mark Completed"
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-[#000000] border border-[#292C2F] text-[#F0F0ED]/80 hover:bg-[#292C2F]/20 transition-colors cursor-pointer"
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-[#16161A] border border-white/[0.11] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors cursor-pointer"
                     >
                       <CheckCircle2 size={12} />
                       <span>Complete</span>
@@ -311,17 +316,19 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({
                 {session.status === 'completed' && (
                   <>
                     <button
+                      type="button"
                       onClick={(e) => handleStatusTransition(e, session.id, 'active')}
                       title="Reopen Session"
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-[#000000] border border-[#292C2F] text-[#F0F0ED]/80 hover:bg-[#292C2F]/20 transition-colors cursor-pointer"
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-[#16161A] border border-white/[0.11] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors cursor-pointer"
                     >
                       <Play size={12} />
                       <span>Reopen</span>
                     </button>
                     <button
+                      type="button"
                       onClick={(e) => handleStatusTransition(e, session.id, 'archived')}
                       title="Archive Session"
-                      className="p-1.5 rounded-lg text-[#F0F0ED]/40 hover:text-[#F0F0ED] hover:bg-[#000000] transition-colors cursor-pointer"
+                      className="p-1.5 rounded-lg text-[#71717A] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors cursor-pointer"
                     >
                       <Archive size={13} />
                     </button>
@@ -330,9 +337,10 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({
 
                 {session.status === 'archived' && (
                   <button
+                    type="button"
                     onClick={(e) => handleStatusTransition(e, session.id, 'active')}
                     title="Unarchive Session"
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-[#000000] border border-[#F0F0ED]/20 text-[#F0F0ED]/80 hover:bg-[#000000]/80 transition-colors cursor-pointer"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-[#16161A] border border-white/[0.11] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors cursor-pointer"
                   >
                     <ArchiveRestore size={12} />
                     <span>Unarchive</span>
@@ -346,16 +354,17 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({
 
       {/* New Session Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/80 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-xl bg-[#1B1D1F] border border-[#F0F0ED]/10 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[#F0F0ED]/10">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#F0F0ED]">
-                <MessageSquare size={16} className="text-[#292C2F]" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/80 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-xl bg-[#111113] border border-white/[0.11] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#F4F4F5]">
+                <MessageSquare size={16} className="text-[#FF6E42]" />
                 <span>New Agent Session</span>
               </div>
               <button
+                type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="text-[#F0F0ED]/40 hover:text-[#F0F0ED] transition-colors"
+                className="text-[#71717A] hover:text-[#F4F4F5] transition-colors cursor-pointer"
               >
                 <X size={16} />
               </button>
@@ -363,34 +372,34 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({
 
             <form onSubmit={handleCreateSession} className="p-5 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[#F0F0ED]/80 mb-1">
+                <label className="block text-xs font-medium text-[#A1A1AA] mb-1.5">
                   Session Title
                 </label>
                 <input
                   type="text"
                   autoFocus
-                  placeholder={`e.g. Implement SQLite storage (optional)`}
+                  placeholder="e.g. Implement SQLite storage (optional)"
                   value={sessionTitle}
                   onChange={(e) => setSessionTitle(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-[#000000] border border-[#F0F0ED]/10 text-xs text-[#F0F0ED] placeholder:text-[#F0F0ED]/30 focus:border-[#292C2F] focus:outline-hidden"
+                  className="w-full px-3 py-2 rounded-lg bg-[#16161A] border border-white/[0.06] text-xs text-[#F4F4F5] placeholder:text-[#71717A] focus:border-[#FF6E42] focus:outline-hidden"
                 />
-                <p className="text-[11px] text-[#F0F0ED]/40 mt-1">
+                <p className="text-[11px] text-[#71717A] mt-1.5">
                   Leave empty to generate a default timestamped session title.
                 </p>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#F0F0ED]/10">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/[0.06]">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-[#F0F0ED]/70 hover:bg-[#000000] transition-colors cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#16161A] transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#292C2F] text-[#F0F0ED] hover:bg-[#292C2F]/80 disabled:opacity-50 transition-colors shadow-sm cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#FF6E42] text-[#09090B] hover:bg-[#ff825c] disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {isSubmitting ? 'Creating...' : 'Create Session'}
                 </button>
@@ -399,6 +408,6 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </PageShell>
   );
 };

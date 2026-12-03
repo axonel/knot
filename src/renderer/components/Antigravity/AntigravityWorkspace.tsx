@@ -8,13 +8,20 @@ import type {
   AntigravityUiEvent,
 } from '../../../shared/types.js';
 import { AgentStatusCard } from './AgentStatusCard.js';
-import { ConversationTimeline, type ActiveToolEvent } from './ConversationTimeline.js';
+import { type ActiveToolEvent } from './ConversationTimeline.js';
 import { Composer } from './Composer.js';
 import { StopProcessModal } from '../Safety/StopProcessModal.js';
-import { FolderGit2, RefreshCw } from 'lucide-react';
-import { useSystemStatus } from '../../hooks/useSystemStatus.js';
+import { RefreshCw, ArrowRight, Activity, Sparkles, User, Bot, Terminal, X } from 'lucide-react';
+import { useSystemStatus, deriveAntigravityHealth } from '../../hooks/useSystemStatus.js';
+import { PageShell, SessionSelector, StatusBadge } from '../ui';
 
-export const AntigravityWorkspace: React.FC = () => {
+interface AntigravityWorkspaceProps {
+  onOpenWorkspace?: () => void;
+}
+
+export const AntigravityWorkspace: React.FC<AntigravityWorkspaceProps> = ({
+  onOpenWorkspace,
+}) => {
   const { setAntigravityStatus, setTrackedSessionId } = useSystemStatus({ passive: true });
   const [projects, setProjects] = useState<Project[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -111,7 +118,7 @@ export const AntigravityWorkspace: React.FC = () => {
           setStreamingText((prev) => prev + delta);
         }
       } else if (ev.type === 'tool_started' || ev.type === 'tool_completed' || ev.type === 'tool_denied') {
-        const tool = ev.data.tool as any;
+        const tool = ev.data.tool as ActiveToolEvent['tool'] | undefined;
         const stepIndex = (ev.data.stepIndex as number) || 0;
         if (tool) {
           setActiveTools((prev) => {
@@ -194,7 +201,6 @@ export const AntigravityWorkspace: React.FC = () => {
     setStreamingText('');
     setActiveTools([]);
 
-    // Optimistic user message in UI
     const tempUserMsg: Message = {
       id: `temp-${Date.now()}`,
       sessionId: selectedSessionId,
@@ -219,67 +225,88 @@ export const AntigravityWorkspace: React.FC = () => {
 
   const currentProject = projects.find((p) => p.id === selectedProjectId);
   const isThinking = status?.state === 'thinking';
+  const health = deriveAntigravityHealth(status);
+  const recentHandoffs = messages.slice(-5).reverse();
+
+  const renderSenderBadge = (sender: Message['sender']) => {
+    switch (sender) {
+      case 'user':
+        return (
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#F4F4F5]">
+            <User size={11} />
+            <span>You</span>
+          </span>
+        );
+      case 'antigravity':
+        return (
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#FF6E42]">
+            <Sparkles size={11} />
+            <span>Antigravity</span>
+          </span>
+        );
+      case 'chatgpt':
+        return (
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#22C55E]">
+            <Bot size={11} />
+            <span>ChatGPT</span>
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#A1A1AA]">
+            <Terminal size={11} />
+            <span className="capitalize">{sender}</span>
+          </span>
+        );
+    }
+  };
 
   return (
-    <div className="space-y-5">
-      {/* Top Project & Session Context Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#1B1D1F] p-3 rounded-xl border border-[#F0F0ED]/10">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5 text-xs text-[#F0F0ED]/70 font-medium">
-            <FolderGit2 size={15} className="text-[#292C2F]" />
-            <span>Project:</span>
-            <select
-              value={selectedProjectId || ''}
-              onChange={(e) => setSelectedProjectId(e.target.value)}
-              className="bg-[#000000] border border-[#F0F0ED]/15 rounded-lg px-2.5 py-1 text-xs text-[#F0F0ED] font-mono focus:outline-none"
-            >
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
+    <PageShell
+      title="Antigravity"
+      subtitle="Manage the local Google Antigravity CLI runtime, execution mode, and recent handoffs."
+      status={
+        <StatusBadge
+          status={health.badgeVariant}
+          label={health.label}
+          pulse={health.pulse}
+          data-testid="antigravity-header-badge"
+        />
+      }
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <SessionSelector
+            compact
+            projects={projects}
+            sessions={sessions}
+            selectedProjectId={selectedProjectId}
+            selectedSessionId={selectedSessionId}
+            onSelectProject={setSelectedProjectId}
+            onSelectSession={setSelectedSessionId}
+          />
 
-          <div className="flex items-center gap-1.5 text-xs text-[#F0F0ED]/70 font-medium">
-            <span>Session:</span>
-            <select
-              value={selectedSessionId || ''}
-              onChange={(e) => setSelectedSessionId(e.target.value)}
-              disabled={sessions.length === 0}
-              className="bg-[#000000] border border-[#F0F0ED]/15 rounded-lg px-2.5 py-1 text-xs text-[#F0F0ED] font-mono focus:outline-none disabled:opacity-40"
-            >
-              {sessions.length === 0 ? (
-                <option value="">No sessions</option>
-              ) : (
-                sessions.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.title} ({s.id.slice(0, 8)})
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
+          <button
+            type="button"
+            onClick={refreshSessionData}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#16161A] border border-white/[0.11] text-xs text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors cursor-pointer"
+            title="Refresh session status"
+          >
+            <RefreshCw size={12} />
+            <span>Refresh</span>
+          </button>
         </div>
-
-        <button
-          onClick={refreshSessionData}
-          className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#000000] border border-[#F0F0ED]/10 text-xs text-[#F0F0ED]/70 hover:text-[#F0F0ED] transition-colors"
-          title="Refresh session status"
-        >
-          <RefreshCw size={12} />
-          <span>Refresh</span>
-        </button>
-      </div>
-
+      }
+    >
       {errorBanner && (
-        <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 p-3 text-xs text-rose-300 flex items-center justify-between">
+        <div className="rounded-lg bg-[#EF4444]/[0.12] border border-[#EF4444]/30 p-3 text-xs text-[#EF4444] flex items-center justify-between gap-2">
           <span>{errorBanner}</span>
           <button
+            type="button"
             onClick={() => setErrorBanner(null)}
-            className="text-rose-400 hover:text-rose-200 ml-2"
+            className="text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors cursor-pointer"
+            aria-label="Dismiss error"
           >
-            Dismiss
+            <X size={14} />
           </button>
         </div>
       )}
@@ -296,13 +323,83 @@ export const AntigravityWorkspace: React.FC = () => {
         disabled={!selectedSessionId}
       />
 
-      {/* Main Conversation & Timeline Area */}
-      <ConversationTimeline
-        messages={messages}
-        streamingText={streamingText}
-        activeTools={activeTools}
-        isThinking={isThinking}
-      />
+      {/* Compact Recent Handoffs Summary */}
+      <div
+        className="rounded-xl border border-white/[0.06] bg-[#111113] overflow-hidden"
+        data-testid="recent-handoffs-panel"
+      >
+        <div className="px-4 py-3 border-b border-white/[0.06] bg-[#16161A] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Activity size={14} className="text-[#A1A1AA]" />
+            <h2 className="text-xs font-semibold text-[#F4F4F5]">Recent Handoffs</h2>
+            <span className="text-[11px] font-mono text-[#71717A] tabular-nums">
+              {messages.length} total
+            </span>
+          </div>
+
+          {onOpenWorkspace && (
+            <button
+              type="button"
+              onClick={onOpenWorkspace}
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#FF6E42] hover:text-[#ff825c] transition-colors cursor-pointer"
+              data-testid="view-in-workspace-btn"
+            >
+              <span>View in Workspace</span>
+              <ArrowRight size={13} />
+            </button>
+          )}
+        </div>
+
+        {(isThinking || streamingText.length > 0 || activeTools.length > 0) && (
+          <div className="px-4 py-2.5 border-b border-white/[0.06] bg-[#FF6E42]/[0.06] flex items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles size={13} className="text-[#FF6E42] animate-spin shrink-0" />
+              <span className="font-medium text-[#F4F4F5] shrink-0">
+                {activeTools.length > 0
+                  ? `Running tool: ${activeTools[activeTools.length - 1].tool.name}`
+                  : 'Antigravity streaming response...'}
+              </span>
+              {streamingText && (
+                <span className="text-[#A1A1AA] truncate font-mono text-[11px]">
+                  {streamingText}
+                </span>
+              )}
+            </div>
+            <span className="text-[10px] font-mono text-[#F59E0B] uppercase tracking-wider shrink-0">
+              Live
+            </span>
+          </div>
+        )}
+
+        {recentHandoffs.length === 0 ? (
+          <div className="p-6 text-center text-xs text-[#71717A]">
+            No handoffs recorded in this session yet. Use the prompt below or open Workspace to collaborate.
+          </div>
+        ) : (
+          <div className="divide-y divide-white/[0.06]">
+            {recentHandoffs.map((msg) => {
+              const preview = msg.contentMarkdown.replace(/\s+/g, ' ').trim();
+              return (
+                <div
+                  key={msg.id}
+                  className="px-4 py-3 flex items-center justify-between gap-4 hover:bg-[#16161A]/70 transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-24 shrink-0">{renderSenderBadge(msg.sender)}</div>
+                    <span className="text-xs text-[#A1A1AA] truncate">
+                      {preview || '(empty message)'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 text-[11px] font-mono text-[#71717A] tabular-nums">
+                    <span>#{msg.sequence}</span>
+                    <span>{new Date(msg.createdAt).toLocaleTimeString()}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {/* Prompt Composer */}
       <Composer
@@ -335,6 +432,6 @@ export const AntigravityWorkspace: React.FC = () => {
         }}
         onCancel={() => setShowStopModal(false)}
       />
-    </div>
+    </PageShell>
   );
 };

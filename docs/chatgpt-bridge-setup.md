@@ -53,10 +53,7 @@ Desktop Commander restricts filesystem operations to explicit whitelist paths. F
 1. **The Knot Bridge Root Directory**: Where `workspace-index.md`, session inboxes, and outboxes reside.
 2. **The Project Repository Path**: Where ChatGPT reads source code, tests, and configuration to plan tasks.
 
-> **Note**: Knot never hardcodes paths. The Bridge Root is dynamically located in Electron's persistent `userData` directory:
-> - Linux: `~/.config/knot/bridge/v1/`
-> - macOS: `~/Library/Application Support/knot/bridge/v1/`
-> - Windows: `%APPDATA%\knot\bridge\v1\`
+> **Note**: Knot never hardcodes paths. The Bridge Root is resolved from Electron's persistent `userData` directory on Linux (typically `~/.config/knot/bridge/v1/`, or overridden via `KNOT_BRIDGE_ROOT`, `XDG_CONFIG_HOME`, or `--user-data-dir`).
 
 ### Example Configuration Snippet
 
@@ -71,7 +68,7 @@ In your Desktop Commander MCP settings (or Desktop Commander configuration JSON)
 }
 ```
 
-> **Tip**: Inside the Knot desktop application, the **Directory Access Diagnostic** widget displays the exact active paths for your selected project and includes a **"Copy allowedDirectories"** button to copy this JSON snippet with one click.
+> **Tip**: Inside Knot, open **Settings → Connections → Advanced connection diagnostics** to view active bridge paths and copy the ready-to-paste `allowedDirectories` JSON snippet with one click.
 
 ---
 
@@ -106,21 +103,23 @@ Each project session has its own isolated communication workspace:
 Directory layout:
 ```text
 projects/<projectId>/sessions/<sessionId>/
+├── context/            <── Session-scoped context markdown files
 ├── inbox/
-│   ├── chatgpt/    <── ChatGPT writes inbound messages & tasks here
-│   └── user/       <── User instructions deposited here
+│   └── chatgpt/        <── ChatGPT writes inbound messages & tasks here
+├── processed/
+│   └── chatgpt/        <── Validated inbound messages archived here
+├── rejected/
+│   └── chatgpt/        <── Malformed messages quarantined with .error.json
 ├── outbox/
-│   └── knot/       <── Knot & Antigravity publish results & replies here
-├── state/
-│   └── context.json
-└── conversation.md <── Chronological human-readable shared transcript
+│   └── knot/           <── Knot & Antigravity publish results & replies here
+└── conversation.md     <── Authoritative single-writer shared transcript
 ```
 
 ---
 
 ## 4. The Inbound Protocol
 
-All messages written by ChatGPT to `inbox/chatgpt/` must be Markdown files with **YAML/JSON frontmatter metadata**.
+All messages written by ChatGPT to `inbox/chatgpt/` must be Markdown files beginning with an embedded `<!-- KNOT_MESSAGE_V1 ... -->` JSON metadata comment block (validated strictly for RFC 4122 UUIDs and <= 256 KB file size).
 
 ### Filename Convention
 
@@ -135,68 +134,71 @@ Knot supports two primary inbound message types from ChatGPT:
 
 #### A. Activity Updates (`activity`)
 
-Use `activity` when ChatGPT is performing research, inspecting files, reviewing PRs, or thinking through architectural decisions. Activities appear in Knot's left-hand Activity Feed without polluting the central conversation transcript.
+Use `activity` when ChatGPT is performing research, inspecting files, reviewing PRs, or planning implementation steps. Activities appear grouped inline inside the conversation stream and in **Execution Inspector → Activity**.
 
 ```markdown
----
-id: "act-550e8400-e29b-41d4-a716-446655440001"
-timestamp: "2026-11-25T02:15:00.000Z"
-sender: "chatgpt"
-type: "activity"
-category: "inspecting"
-title: "Inspecting database migrations"
-summary: "Reviewed 001-initial-schema.ts and identified missing index on task status."
----
+<!-- KNOT_MESSAGE_V1
+{
+  "id": "550e8400-e29b-41d4-a716-446655440001",
+  "protocol": "v1",
+  "projectId": "a1b2c3d4-e5f6-4789-abcd-ef1234567890",
+  "sessionId": "b2c3d4e5-f6a7-4890-bcde-f12345678901",
+  "sender": "chatgpt",
+  "recipient": "knot",
+  "type": "activity",
+  "createdAt": "2026-11-25T02:15:00.000Z",
+  "metadata": {
+    "category": "repo_inspection",
+    "reference": "src/main/database/migrations/001-initial.ts"
+  }
+}
+-->
 
-Completed review of existing migration files. Found that task queries by status will require an index for performance under high concurrency.
+Reviewed existing migration files. Found that task status queries need a dedicated index under concurrent load.
 ```
 
-Supported categories: `planning`, `inspecting`, `reviewing`, `testing`, `analyzing`.
+Supported categories: `repo_inspection`, `code_review`, `pr_review`, `planning`, `verification`, `other`.
 
 #### B. Task Assignments (`task_assignment`)
 
-Use `task_assignment` to delegate an implementation task to Google Antigravity. Knot parses the frontmatter, queues the task, verifies safety policies, and dispatches it to the Antigravity CLI.
+Use `task_assignment` to delegate an implementation task to Google Antigravity. Knot parses the header, validates the UUIDs and payload, evaluates safety policies, and queues the task for approval/dispatch.
 
 ```markdown
----
-id: "task-550e8400-e29b-41d4-a716-446655440002"
-timestamp: "2026-11-25T02:16:00.000Z"
-sender: "chatgpt"
-type: "task_assignment"
-title: "Implement Task Result Publisher in Orchestration Engine"
-description: "Publish structured execution outcomes to outbox/knot/ with changed files and test reports."
-priority: "high"
-executionMode: "auto"
-acceptanceCriteria:
-  - "Outbox result file is written with frontmatter containing execution metrics."
-  - "Changed files and test exit codes are captured."
-  - "Unit tests verify outbox publishing."
-contextFiles:
-  - "src/main/orchestration/TaskResultPublisher.ts"
-  - "tests/taskResultPublisher.test.ts"
-affectedFiles:
-  - "src/main/orchestration/TaskResultPublisher.ts"
-allowedOperations:
-  - "read"
-  - "write"
-  - "bash"
-contextReferences:
-  - id: "ctx-4f8a-91b2"
-    revision: 2
-  - id: "ctx-7a8b-9c0d"
----
+<!-- KNOT_MESSAGE_V1
+{
+  "id": "550e8400-e29b-41d4-a716-446655440002",
+  "protocol": "v1",
+  "projectId": "a1b2c3d4-e5f6-4789-abcd-ef1234567890",
+  "sessionId": "b2c3d4e5-f6a7-4890-bcde-f12345678901",
+  "sender": "chatgpt",
+  "recipient": "antigravity",
+  "type": "task_assignment",
+  "createdAt": "2026-11-25T02:16:00.000Z",
+  "metadata": {
+    "title": "Implement Task Result Publisher in Orchestration Engine",
+    "priority": "high",
+    "executionMode": "default",
+    "acceptanceCriteria": [
+      "Outbox result file includes execution metrics and changed files.",
+      "Unit tests verify outbox publishing."
+    ],
+    "contextReferences": [
+      { "id": "ctx-4f8a-91b2", "revision": 2 }
+    ]
+  }
+}
+-->
 
 ## Objective
 Implement structured outbox publishing when Antigravity completes a delegated task turn.
 
 ## Instructions
 1. Inspect `src/main/orchestration/TaskResultPublisher.ts`.
-2. Format the Markdown frontmatter with taskId, durationMs, filesChanged, and testsExecuted.
-3. Include summary of code diffs and commit hashes in the Markdown body.
-4. Run `npm test tests/taskResultPublisher.test.ts` to confirm functionality.
+2. Format result frontmatter with taskId, durationMs, filesChanged, and testsExecuted.
+3. Run `npm test tests/taskResultPublisher.test.ts` to confirm functionality.
 
 ## Expected Outcomes
-- Clean execution result Markdown published to `outbox/knot/task-<taskId>-result.md`.
+- Execution result Markdown published to `outbox/knot/task-<taskId>-result.md`.
 ```
 
 > **Context Injection**: When `contextReferences` are provided, Knot verifies project ownership and active status, then injects read-only context sections into the task contract dispatched to Antigravity (`## Attached Project & Session Context (Read-Only)`).
@@ -209,21 +211,26 @@ Knot validates the payload, applies **Optimistic Concurrency Control (OCC)**, ve
 
 ##### Creating a Document:
 ```markdown
----
-id: "ctx-msg-202611250300"
-protocol: "v1"
-projectId: "p-4f8a-91b2"
-sessionId: "s-1234-abcd"
-sender: "chatgpt"
-recipient: "knot"
-type: "context_update"
-createdAt: "2026-11-25T03:00:00.000Z"
-metadata:
-  scope: "project"
-  category: "architecture_decisions"
-  title: "Database Architecture: SQLite WAL Mode"
-  changeSummary: "Adopted SQLite with WAL mode"
----
+<!-- KNOT_MESSAGE_V1
+{
+  "id": "550e8400-e29b-41d4-a716-446655440003",
+  "protocol": "v1",
+  "projectId": "a1b2c3d4-e5f6-4789-abcd-ef1234567890",
+  "sessionId": "b2c3d4e5-f6a7-4890-bcde-f12345678901",
+  "sender": "chatgpt",
+  "recipient": "knot",
+  "type": "context_update",
+  "createdAt": "2026-11-25T03:00:00.000Z",
+  "metadata": {
+    "action": "create",
+    "scope": "project",
+    "category": "architecture_decisions",
+    "title": "Database Architecture: SQLite WAL Mode",
+    "changeSummary": "Adopted SQLite with WAL mode"
+  }
+}
+-->
+
 # Database Architecture: SQLite WAL Mode
 
 All persistent storage must use `node:sqlite` with WAL mode enabled.
@@ -231,22 +238,27 @@ All persistent storage must use `node:sqlite` with WAL mode enabled.
 
 ##### Updating a Document (OCC Protected):
 ```markdown
----
-id: "ctx-msg-202611250310"
-protocol: "v1"
-projectId: "p-4f8a-91b2"
-sessionId: "s-1234-abcd"
-sender: "chatgpt"
-recipient: "knot"
-type: "context_update"
-createdAt: "2026-11-25T03:10:00.000Z"
-metadata:
-  contextId: "ctx-4f8a-91b2"
-  expectedRevision: 1
-  category: "architecture_decisions"
-  title: "Database Architecture: SQLite WAL Mode with Busy Timeout"
-  changeSummary: "Configured 5000ms busy timeout"
----
+<!-- KNOT_MESSAGE_V1
+{
+  "id": "550e8400-e29b-41d4-a716-446655440004",
+  "protocol": "v1",
+  "projectId": "a1b2c3d4-e5f6-4789-abcd-ef1234567890",
+  "sessionId": "b2c3d4e5-f6a7-4890-bcde-f12345678901",
+  "sender": "chatgpt",
+  "recipient": "knot",
+  "type": "context_update",
+  "createdAt": "2026-11-25T03:10:00.000Z",
+  "metadata": {
+    "action": "update",
+    "contextId": "ctx-4f8a-91b2",
+    "expectedRevision": 1,
+    "category": "architecture_decisions",
+    "title": "Database Architecture: SQLite WAL Mode with Busy Timeout",
+    "changeSummary": "Configured 5000ms busy timeout"
+  }
+}
+-->
+
 # Database Architecture: SQLite WAL Mode with Busy Timeout
 
 Configure `PRAGMA busy_timeout = 5000` to prevent concurrent locks.
@@ -362,8 +374,8 @@ Successfully implemented structured outbox publishing. All test cases passed.
 
 | Issue | Cause | Solution |
 |---|---|---|
-| **MCP Permission Denied** | Desktop Commander configuration is missing the bridge root or project path in `allowedDirectories`. | Copy the JSON from Knot's **Directory Access Diagnostic** panel into Desktop Commander settings and restart the MCP server. |
-| **Inbound Message Ignored** | Message written to wrong folder or missing frontmatter. | Ensure the file is written to `inbox/chatgpt/` (not `inbox/`) and has valid YAML/JSON frontmatter starting with `---`. |
+| **MCP Permission Denied** | Desktop Commander configuration is missing the bridge root or project path in `allowedDirectories`. | Copy the JSON from Knot's **Settings → Connections → Advanced connection diagnostics** panel into Desktop Commander settings and restart the MCP server. |
+| **Inbound Message Ignored** | Message written to wrong folder or missing `KNOT_MESSAGE_V1` header. | Ensure the file is written to `inbox/chatgpt/` (not `inbox/`) and begins with a valid `<!-- KNOT_MESSAGE_V1 ... -->` JSON header with valid UUIDs. |
 | **Duplicate Task Ignored** | Same `id` or identical content was delivered twice. | Use a fresh UUID or unique timestamp for new task assignments. |
 | **Session Inactive / Archived** | Writing to an archived session directory. | Check `workspace-index.md` to ensure the session is active before writing. |
 | **Antigravity CLI Not Found** | Antigravity (`agy`) is not in system `PATH` or user bin directory. | Install Antigravity CLI and ensure `agy` is accessible in `PATH` (e.g. `~/.local/bin/agy`). |

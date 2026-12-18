@@ -127,21 +127,26 @@ ChatGPT creates or updates context documents by writing a message of type `conte
 
 ### 4.1 Creating a New Context Document
 ```markdown
----
-id: "550e8400-e29b-41d4-a716-446655440000"
-protocol: "v1"
-projectId: "p-4f8a-91b2"
-sessionId: "s-1234-abcd"
-sender: "chatgpt"
-recipient: "knot"
-type: "context_update"
-createdAt: "2026-11-25T03:00:00.000Z"
-metadata:
-  scope: "project"
-  category: "architecture_decisions"
-  title: "Database Architecture: SQLite WAL Mode"
-  changeSummary: "Initial decision to use SQLite with WAL mode"
----
+<!-- KNOT_MESSAGE_V1
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "protocol": "v1",
+  "projectId": "a1b2c3d4-e5f6-4789-abcd-ef1234567890",
+  "sessionId": "b2c3d4e5-f6a7-4890-bcde-f12345678901",
+  "sender": "chatgpt",
+  "recipient": "knot",
+  "type": "context_update",
+  "createdAt": "2026-11-25T03:00:00.000Z",
+  "metadata": {
+    "action": "create",
+    "scope": "project",
+    "category": "architecture_decisions",
+    "title": "Database Architecture: SQLite WAL Mode",
+    "changeSummary": "Initial decision to use SQLite with WAL mode"
+  }
+}
+-->
+
 # Database Architecture: SQLite WAL Mode
 
 ## Context & Problem
@@ -154,22 +159,27 @@ We choose `node:sqlite` with WAL mode enabled.
 ### 4.2 Updating an Existing Document (OCC Protected)
 To update an existing document, ChatGPT includes `contextId` and `expectedRevision`:
 ```markdown
----
-id: "660e8400-e29b-41d4-a716-446655440001"
-protocol: "v1"
-projectId: "p-4f8a-91b2"
-sessionId: "s-1234-abcd"
-sender: "chatgpt"
-recipient: "knot"
-type: "context_update"
-createdAt: "2026-11-25T03:30:00.000Z"
-metadata:
-  contextId: "ctx-7a8b-9c0d"
-  expectedRevision: 1
-  category: "architecture_decisions"
-  title: "Database Architecture: SQLite WAL Mode with Busy Timeout"
-  changeSummary: "Added busy timeout configuration of 5000ms"
----
+<!-- KNOT_MESSAGE_V1
+{
+  "id": "660e8400-e29b-41d4-a716-446655440001",
+  "protocol": "v1",
+  "projectId": "a1b2c3d4-e5f6-4789-abcd-ef1234567890",
+  "sessionId": "b2c3d4e5-f6a7-4890-bcde-f12345678901",
+  "sender": "chatgpt",
+  "recipient": "knot",
+  "type": "context_update",
+  "createdAt": "2026-11-25T03:30:00.000Z",
+  "metadata": {
+    "action": "update",
+    "contextId": "ctx-7a8b-9c0d",
+    "expectedRevision": 1,
+    "category": "architecture_decisions",
+    "title": "Database Architecture: SQLite WAL Mode with Busy Timeout",
+    "changeSummary": "Added busy timeout configuration of 5000ms"
+  }
+}
+-->
+
 # Database Architecture: SQLite WAL Mode with Busy Timeout
 
 ## Updated Configuration
@@ -265,23 +275,27 @@ Knot atomically writes `context-manifest.md` in the project bridge folder. It pr
 When ChatGPT assigns a task to Antigravity via `task_assignment`, it can attach relevant context documents by reference:
 
 ```markdown
----
-id: "770e8400-e29b-41d4-a716-446655440002"
-protocol: "v1"
-projectId: "p-1"
-sessionId: "s-1"
-sender: "chatgpt"
-recipient: "knot"
-type: "task_assignment"
-createdAt: "2026-11-25T03:40:00.000Z"
-metadata:
-  title: "Implement User Preferences Repository"
-  priority: "high"
-  contextReferences:
-    - id: "ctx-1"
-      revision: 2
-    - id: "ctx-2"
----
+<!-- KNOT_MESSAGE_V1
+{
+  "id": "770e8400-e29b-41d4-a716-446655440002",
+  "protocol": "v1",
+  "projectId": "a1b2c3d4-e5f6-4789-abcd-ef1234567890",
+  "sessionId": "b2c3d4e5-f6a7-4890-bcde-f12345678901",
+  "sender": "chatgpt",
+  "recipient": "knot",
+  "type": "task_assignment",
+  "createdAt": "2026-11-25T03:40:00.000Z",
+  "metadata": {
+    "title": "Implement User Preferences Repository",
+    "priority": "high",
+    "contextReferences": [
+      { "id": "ctx-1", "revision": 2 },
+      { "id": "ctx-2" }
+    ]
+  }
+}
+-->
+
 # Implement User Preferences Repository
 Implement SQLite persistence for user settings adhering to our architecture decisions.
 ```
@@ -302,15 +316,10 @@ Implement SQLite persistence for user settings adhering to our architecture deci
 
 ## 7. Context Vault User Interface
 
-The Knot Desktop workspace includes a dedicated Context Vault Panel rendered with Knot's strict 5-color palette:
-- `#090B0D`: Workspace background
-- `#092634`: Surface background
-- `#004E72`: Accent blue
-- `#FF6E42`: Action coral / warning
-- `#F9F9F9`: Text and high contrast foreground
+The Context Vault interface is accessible under **Execution Inspector → Context** (`Ctrl+3`, with an expandable fullscreen dialog) and follows the flat dark desktop design system in [`docs/UI_DESIGN_SYSTEM.md`](UI_DESIGN_SYSTEM.md).
 
 ### Key UI Features:
-1. **View Switcher**: Toggle between **Conversation** and **Context Vault** in the collaboration workspace.
+1. **Inspector & Expanded Dialog**: Compact vertical layout inside the optional Execution Inspector alongside a full-width expanded dialog view.
 2. **Active Handoff Card**: Highlights the current session's handoff notes with verification badges.
 3. **Conflict Banner**: Alert banner displaying unresolved concurrency conflicts with a direct "Mark Resolved" action.
 4. **Sidebar Document Browser**:

@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - feat/threadline-branding-desktop-commander-manager
       - 'feat/**'
   pull_request:
     branches:
@@ -25,6 +24,8 @@ jobs:
   static-validation:
     name: Static Validation (Typecheck, Lint & Security Audit)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -32,7 +33,7 @@ jobs:
       - name: Setup Node.js LTS (v22)
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
@@ -44,6 +45,9 @@ jobs:
       - name: ESLint static analysis
         run: npm run lint
 
+      - name: Check diff whitespace hygiene
+        run: git diff --check
+
       - name: Automated dependency security audit
         run: node scripts/audit-dependencies.mjs
 
@@ -53,6 +57,8 @@ jobs:
   test-suite:
     name: Automated Unit & Security Regression Tests
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -60,7 +66,7 @@ jobs:
       - name: Setup Node.js LTS (v22)
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
@@ -102,6 +108,8 @@ jobs:
     name: Production Bundle Build & Asset Verification
     needs: [static-validation, test-suite]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -109,7 +117,7 @@ jobs:
       - name: Setup Node.js LTS (v22)
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
@@ -140,6 +148,8 @@ jobs:
     name: Linux AppImage Packaging & Integrity Gate
     needs: [production-build]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -147,7 +157,7 @@ jobs:
       - name: Setup Node.js LTS (v22)
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
@@ -159,9 +169,17 @@ jobs:
       - name: Execute automated packaging verification gate
         run: node scripts/verify-packaging.mjs
 
-      - name: Upload Linux AppImage artifact
+      - name: Generate SHA-256 checksums
+        run: |
+          cd release
+          sha256sum *.AppImage > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload Linux AppImage artifact and checksums
         uses: actions/upload-artifact@v4
         with:
           name: Knot-Linux-AppImage
-          path: release/*.AppImage
+          path: |
+            release/*.AppImage
+            release/SHA256SUMS.txt
           if-no-files-found: error

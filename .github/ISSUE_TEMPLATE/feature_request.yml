@@ -1,0 +1,19 @@
+name: Feature Request
+description: Propose a focused improvement or capability for Knot.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or workflow friction
+      description: Describe the developer workflow issue this change would address.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the expected behavior and how it respects Knot's security and approval boundaries.
+    validations:
+      required: true

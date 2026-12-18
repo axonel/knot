@@ -1,0 +1,56 @@
+name: Knot Release Candidate Verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-release-candidate:
+    name: Build, Verify & Checksum Release Candidate (No Auto-Publish)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js LTS (v22)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run static checks and security audit
+        run: |
+          npm run typecheck
+          npm run lint
+          node scripts/audit-dependencies.mjs
+
+      - name: Run test suite
+        run: xvfb-run --auto-servernum -- npm run test:ci
+
+      - name: Build & package isolated Linux candidate
+        run: |
+          npm run build
+          npx electron-builder --publish never --linux AppImage dir -c.directories.output=release/candidate
+          node scripts/verify-packaging.mjs --dir release/candidate
+          (cd release/candidate && sha256sum *.AppImage > SHA256SUMS.txt)
+          cat release/candidate/SHA256SUMS.txt
+
+      - name: Upload candidate artifacts and checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: knot-release-candidate-linux
+          path: |
+            release/candidate/*.AppImage
+            release/candidate/SHA256SUMS.txt
+          if-no-files-found: error

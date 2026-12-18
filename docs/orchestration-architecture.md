@@ -94,7 +94,7 @@ To enable full orchestration capability, Desktop Commander must be configured wi
 }
 ```
 
-In Knot, users can copy this exact JSON snippet directly from the **Directory Access Diagnostic** chip in the workspace toolbar or the Bridge status panel.
+In Knot, users can copy this exact JSON snippet directly from **Settings -> Connections -> Advanced connection diagnostics**.
 
 ---
 
@@ -200,7 +200,7 @@ Valid activity categories:
 - `verification`
 - `other`
 
-Activity events are stored in the SQLite `events` table as `chatgpt_activity` events and displayed in Knot's **ChatGPT-Reported Activity** panel.
+Activity events are stored in the SQLite `events` table as `chatgpt_activity` events and rendered inside Knot's grouped conversation activity rows and **Execution Inspector → Activity**.
 
 #### 3. Task Result (`task-<taskId>-result.md`)
 When Antigravity completes a task, Knot writes a deterministic result file to `outbox/knot/task-<taskId>-result.md`:
@@ -336,35 +336,21 @@ Knot inspects every task assignment's title, body, and acceptance criteria again
 
 ---
 
-## 5. Multi-Project Collaboration Workspace UI
+## 5. Conversation-First Unified Workspace UI
 
-The Knot workspace provides a unified, 3-panel command center:
+The Knot workspace provides one unified, conversation-first desktop shell implemented in `CollaborationWorkspace.tsx`:
 
-1. **Workspace Tree Sidebar**:
-   - Displays all registered projects, repository paths, and active sessions.
-   - Shows live task count badges per session.
-   - Allows instant creation of new projects and sessions.
-
-2. **Left Panel — ChatGPT-Reported Activity**:
-   - Filter chips: All, Repo Inspection, Code Review, PR Review, Planning, Verification.
-   - Chronological feed of ChatGPT's research findings and architectural decisions.
-   - Keeps canonical conversation clean and free of background noise.
-
-3. **Center Panel — Shared Conversation**:
-   - Clean transcript of authoritative messages between ChatGPT, Knot, and Antigravity.
-   - Color-coded participant badges: `#004E72` (ChatGPT), `#FF6E42` (Antigravity), `#092634` (Knot).
-   - Instant copy buttons for markdown blocks and task instructions.
-
-4. **Right Panel — Antigravity Execution**:
-   - Worker readiness indicator (Ready, Thinking, Stopped, Auth Required).
-   - Highlighted active task card or pending approval gate.
-   - Interactive Acceptance Criteria checklist.
-   - Approve & Dispatch, Reject, Cancel, and Retry actions.
-   - Tabbed view: Pending Task Queue vs Live Streaming Event Console.
-
-5. **Directory Access Diagnostic**:
-   - Live checks for bridge folder accessibility and repository directory configuration.
-   - One-click copy of the required Desktop Commander `allowedDirectories` JSON.
+1. **Top Bar (`TopBar.tsx`, 44px):**
+   - Left sidebar collapse toggle (`Ctrl+B`), Knot logo & return-to-workspace trigger, quiet `Project / Session` breadcrumb, and right Execution Inspector toggle (`Ctrl+I`, with pending-approval dot when collapsed).
+2. **Unified Sidebar (`UnifiedSidebar.tsx`, resizable 180–360px):**
+   - Combines registered Projects, grouped Sessions with live approval/running dots, quick `+ New session` actions, collapsible `Ctrl+K` filter, project menu (`New session`, `Manage projects`, `Archive project`), and pinned `Settings` footer.
+3. **Center Canvas — Conversation Stream & Unified Composer (`ConversationStream.tsx` + `UnifiedComposer.tsx`):**
+   - Chronological primary feed merging canonical messages (You, ChatGPT, Antigravity, Knot) with grouped collapsible inline agent activity, live Antigravity streaming turns, and prominent inline security approval gates (`TaskApprovalPreview`, `Approve & run`, `Reject`).
+   - Single canonical multiline composer with recipient selector (`chatgpt` / `antigravity`), truthful outbox/readiness hints, `Enter` submission, active `Stop` cancellation, and inline error banners.
+4. **Optional Right Execution Inspector (`ExecutionInspector.tsx`, 360–400px, collapsed by default):**
+   - Four clean tabs (`Ctrl+1`–`Ctrl+4`): **Tasks** (`AntigravityExecutionPanel`), **Changes** (repository branch/status + task diffs -> `GitDiffViewer`), **Context** (stacked `ContextVaultPanel` + expandable `Dialog`), and **Activity** (`UnifiedTimelinePanel`).
+5. **Bottom Status Bar (`StatusBar.tsx`, 28px) & Centralized Settings (`SettingsView.tsx`):**
+   - Compact status bar strictly separating verified connectivity (`ChatGPT connected` only when both Desktop Commander `connectionVerified` and Bridge `handshakeState === 'verified'`) from process presence, paired with Antigravity readiness and task/approval counts. Clicking status items or `Settings` (`Ctrl+,`) opens centralized configuration for Projects, Antigravity, Desktop Commander, ChatGPT Bridge, Reliability, Security Policy, and Keyboard Shortcuts.
 
 ---
 
@@ -411,8 +397,8 @@ Knot includes a read-only Git change inspection engine and modal diff viewer tha
    - **Large Files**: Diffs exceeding the display threshold (250 KB / 5,000 lines) are suppressed with: *"Diff omitted: File exceeds display threshold."*
 
 7. **User Interface & Visual Design**:
-   - Designed strictly within Knot's 5-color palette: `#F9F9F9`, `#004E72`, `#FF6E42`, `#092634`, `#090B0D`.
-   - Accessible via **"Inspect Git Changes"** action on completed task cards and queue items in the Antigravity Execution Panel.
+   - Built with Knot's flat dark desktop design system (`docs/UI_DESIGN_SYSTEM.md`).
+   - Accessible from **Execution Inspector → Changes** (`Ctrl+2`), inline **Diff** / **Changes** buttons on task items, and **Settings → Diagnostics** trace links.
    - Displays task title, branch, short verified commit hash with one-click copy button, and attribution confidence badge.
    - Split layout: searchable changed files sidebar with filter chips (All, Added, Modified, Deleted, Uncertain), and unified diff viewer with line numbers, additions/deletions counters, and syntax-highlighted hunk lines.
 
@@ -481,10 +467,10 @@ For complete details, see [Project Context Vault Specification](context-manageme
    - Documents not explicitly referenced by ChatGPT are never injected. Antigravity cannot modify context documents.
 
 5. **Context Vault User Interface**:
-   - Integrated into the central panel of the Collaboration Workspace with an intuitive Conversation / Context Vault toggle.
+   - Integrated into **Execution Inspector → Context** (`Ctrl+3`) with an expandable fullscreen dialog for extended reading and editing.
    - Features active session handoff summary cards, unresolved conflict alerts, category filters, real-time search, and Markdown rendering.
    - Includes full revision history timeline and line-by-line diff comparison powered by `diffLines`.
-   - Strictly built with Knot's 5-color palette: `#090B0D`, `#092634`, `#004E72`, `#FF6E42`, `#F9F9F9`.
+   - Styled with Knot's flat dark semantic tokens defined in `docs/UI_DESIGN_SYSTEM.md`.
 
 ---
 
@@ -505,7 +491,7 @@ For the comprehensive specification, see 👉 **[Unified Execution Timeline & Au
 3. **Secret Redaction & Export**:
    - Task traces can be exported as Markdown or JSON, with sensitive secrets (bearer tokens, API keys, private keys, passwords) automatically scrubbed via centralized sanitization.
 4. **Visual Inspection**:
-   - Integrated `UnifiedTimelinePanel` accessible via the central panel view switcher (`Conversation` / `Context Vault` / `Timeline`).
+   - Integrated into **Execution Inspector → Activity** (`Ctrl+4`) via `UnifiedTimelinePanel` (`docs/UI_DESIGN_SYSTEM.md`).
 
 ---
 
@@ -530,8 +516,34 @@ For the comprehensive specification, see 👉 **[Runtime Reliability & Recovery]
    - Re-processes un-ingested files in `inbox/chatgpt/`.
 4. **Bounded Process Termination**:
    - Child processes receive graceful shutdown signals (`stdin.end()`, `SIGTERM`) with a 3000ms bounded timeout before fallback `SIGKILL`.
-5. **Interactive Reliability Diagnostics**:
-   - Dedicated `ReliabilityModal` in the workspace toolbar exposes live subsystem health and manual state reconciliation.
+5. **Interactive Runtime Diagnostics**:
+   - **Settings -> Diagnostics** (`DiagnosticsSettingsSection`) exposes live subsystem health, redacted Desktop Commander logs, diagnostics summary copy, and manual state reconciliation.
+
+---
+
+## 10. Source Module Boundaries
+
+Following Phase 3 stabilization and cleanup, the codebase is organized into four strictly separated layers (zero cross-layer runtime violations, zero runtime circular dependencies):
+
+- **`src/main/` (Privileged Electron main process):**
+  - `index.ts`: Single-instance lock, service composition, event forwarding, and graceful shutdown lifecycle.
+  - `window.ts`: Sandboxed `BrowserWindow` creation (`sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, `preload/index.cjs`), navigation/CSP guards, and escaped error fallback pages.
+  - `ipc/context.ts`: Shared `MainIpcContext`, `validateIpcSender`, `isPathAllowedForOpen`, and typed service accessor guards.
+  - `ipc/registerCoreIpc.ts` & `ipc/registerCollaborationIpc.ts`: All 71 explicitly validated IPC handlers partitioned into core local runtime and collaboration subsystems.
+  - `database/`, `bridge/`, `antigravity/`, `orchestration/`, `git/`, `reliability/`, `security/`: Domain services and SQLite repositories. `database/migrations/types.ts` isolates migration interfaces from migration registration.
+- **`src/preload/` (Typed IPC bridge):**
+  - `index.ts`: Minimal `contextBridge.exposeInMainWorld('knotApi', ...)` wrapper matching all 71 main-process IPC channels 1:1.
+- **`src/shared/` (Common contracts & state models):**
+  - `types.ts`, `taskStateModel.ts`, `logSanitizer.ts`, `bridgeProtocol.ts`: Shared types, legal task transition rules, secret redaction, and bridge message validation.
+- **`src/renderer/` (Presentation & UI state):**
+  - `hooks/useWorkspaceData.ts`: Workspace project/session/task/context loading, bridge/orchestration subscriptions, and task action handlers.
+  - `hooks/useAppPreferences.ts`: Persistent user preferences (`defaultRecipient`, `confirmBeforeStoppingAgents`, `density`, `fontScale`, `reducedMotion`, `onboardingCompleted`, `onboardingStep`) and document-level display attribute syncing.
+  - `hooks/useClipboard.ts`: Centralized safe clipboard helper with automatic timer cleanup.
+  - `hooks/useSystemStatus.tsx`: Single source of truth for agent/bridge/commander health derivation.
+  - `components/ui/`: Reusable primitives (`Button`, `IconButton`, `Input`, `Textarea`, `Select`, `SearchInput`, `Checkbox`, `Switch`, `Dialog`, `DropdownMenu`, `Tooltip`, `Tabs`, `Separator`, `StatusIndicator`, `StatusBadge`, `Badge`, `EmptyState`, `LoadingState`, `ErrorState`, `Spinner`, `Toast`, `ScrollArea`, `Toolbar`, `PanelHeader`, `PageShell`, `SessionSelector`, `KeyboardShortcut`, `CodeBlock`, `MarkdownContent`, `CopyableMonoChip`, `ErrorBanner`).
+  - `components/Onboarding/`: Persistent 5-step first-run onboarding wizard (`OnboardingFlow`).
+  - `components/Settings/`: Centralized 8-category settings interface (`SettingsView`, `GeneralSettingsSection`, `AgentsSettingsSection`, `ConnectionsSettingsSection`, `ProjectsSettingsSection`, `AppearanceSettingsSection`, `SecuritySettingsSection`, `DiagnosticsSettingsSection`, `AboutSettingsSection`).
+  - `components/Workspace/`: Unified conversation-first shell (`CollaborationWorkspace`, `TopBar`, `UnifiedSidebar`, `ConversationStream`, `UnifiedComposer`, `ExecutionInspector`, `StatusBar`, `WorkspaceModals`, `ContextVaultPanel`, `ContextVaultModals`, `ContextRevisionViews`, `UnifiedTimelinePanel`, `TimelineTaskTraceView`, `timelineHelpers`, `AntigravityExecutionPanel`, `TaskExecutionCards`, `GitDiffViewer`, `DiffHunkView`, `KeyboardShortcutsModal`).
 
 
 

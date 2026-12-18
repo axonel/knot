@@ -192,7 +192,7 @@ All process executions in Knot (`git`, `antigravity`, `desktop-commander`) compl
 ## 9. SQLite and Local Application Data Protection
 
 1. **Storage Location**:
-   - Application database is stored under the platform user data directory (`app.getPath('userData')` or `~/.local/share/knot/`).
+   - Application database is stored under Electron's platform user data directory (`app.getPath('userData')`, defaulting to `~/.config/knot/` on standard Linux desktops, or respecting `XDG_CONFIG_HOME` / `--user-data-dir`, with fallback to `$XDG_DATA_HOME/knot/` outside Electron). See [Privacy & Local Data Storage](privacy-and-data.md).
 2. **File Permissions**:
    - Database directory permissions are set to `0700` (owner read/write/execute only).
    - Database files (`knot.sqlite`, WAL, SHM) are set to `0600` (owner read/write only) on POSIX platforms.
@@ -263,4 +263,4 @@ All security boundaries, input sanitizers, and permission controls documented in
 3. **Linux Packaging Verification Gate (`scripts/verify-packaging.mjs`)**:
    - Verifies produced AppImages and unpacked binaries meet integrity standards and contain zero leaked credential or environment files.
 
-For details on running these gates and merge criteria, refer to [`docs/ci-and-quality-gates.md`](file:///home/roonakyadav/Projects/knot/docs/ci-and-quality-gates.md).
+For details on running these gates and merge criteria, refer to [`docs/ci-and-quality-gates.md`](ci-and-quality-gates.md). For local data retention, external agent boundaries, and explicit uninstall cleanup, see [`docs/privacy-and-data.md`](privacy-and-data.md).

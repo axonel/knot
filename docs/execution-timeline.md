@@ -108,14 +108,6 @@ Both export formats automatically pass payloads through `sanitizeLogOutput`, whi
 
 ---
 
-## 6. User Interface & Color Compliance
+## 6. User Interface & Design Compliance
 
-The `UnifiedTimelinePanel` is rendered in Knot's central workspace panel (alongside Conversation and Context Vault) and strictly adheres to Knot's 5-color palette:
-
-| Color | Hex | Role |
-| :--- | :--- | :--- |
-| **Deepest Background** | `#090B0D` | Canvas, code payload backgrounds, input fields |
-| **Panel Surface** | `#092634` | Cards, stage accordions, timeline entries, toolbars |
-| **Teal / Cyan Border** | `#004E72` | Timeline lines, active filter chips, secondary accents |
-| **Warm Coral** | `#FF6E42` | Highlights, Antigravity badges, errors, warnings |
-| **Off-White Text** | `#F9F9F9` | Primary typography, icons, borders (`#F9F9F9`/10) |
+The `UnifiedTimelinePanel` lives under **Execution Inspector → Activity** (`Ctrl+4`) and adheres to Knot's flat dark desktop tokens in [`docs/UI_DESIGN_SYSTEM.md`](UI_DESIGN_SYSTEM.md) (`#101012` canvas, `#151517` sidebar, `#19191C` elevated surface, `#303034` border, `#FF6E42` brand accent, and semantic status indicators).

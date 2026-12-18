@@ -171,7 +171,7 @@ On application quit (`app.on('before-quit')`), Knot executes a disciplined, sequ
 
 ## 7. Reliability Diagnostics & UI Recovery
 
-A dedicated **Reliability Modal** (`src/renderer/components/Workspace/ReliabilityModal.tsx`) is available directly from the Workspace header:
+A dedicated **Diagnostics** section inside **Settings** (`src/renderer/components/Settings/DiagnosticsSettingsSection.tsx`) exposes live runtime health and recovery controls:
 - **System Health Status**: Real-time evaluation (`healthy`, `degraded`, `failed`).
 - **Database Status**: Version, connection availability, WAL mode, busy timeout.
 - **Bridge Status**: Lifecycle state, active watcher count, watched directories, pending and rejected counts.
@@ -191,4 +191,18 @@ All failure modes, recovery paths, and concurrency controls are covered by autom
 4. **Context Drift Detection & Re-Materialization**: Tested in `tests/reliability.test.ts`. Verifies missing context markdown documents are re-materialized from SQLite authority without overwriting newer manual edits.
 5. **Bounded Process Lifecycle & SIGKILL Escalation**: Tested in `tests/desktopCommanderManager.test.ts` and `tests/antigravity.test.ts`. Validates timeout-bounded graceful termination and fallback escalation.
 
-For instructions on running these reliability tests and quality gates locally and in CI, see [`docs/ci-and-quality-gates.md`](file:///home/roonakyadav/Projects/knot/docs/ci-and-quality-gates.md).
+---
+
+## 9. Phase 7 Hardening, Stress & Soak Verification
+
+Phase 7 stress testing, failure injection, and live runtime profiling identified and resolved several deep race and resource issues:
+1. **True Child Liveness (`AntigravityProcess`):** Replaced Node's `child.killed` checks with `exitCode === null && signalCode === null` (`isChildAlive()`) and decoupled `turnEscalationTimer` from `_currentTurnPending` so processes ignoring `SIGINT` reliably escalate to `SIGTERM`/`SIGKILL` instead of remaining orphaned. Late `result` frames emitted during timeout/stop teardown are dropped, and `StreamParser` slices chunks in $O(n)$ per push.
+2. **Startup Failure Cleanup (`AntigravityManager`):** Failed worker `start()` transitions clean up `activeProcesses` entries and persist `'error'` status instead of leaving stale active references.
+3. **Cancel-Race Coalescing & Listener Detachment (`Orchestrator`, `TaskDispatcher`, `TaskResultPublisher`):** Overlapping `cancelTask()` calls coalesce on `inFlightCancellations`, `markCancelling()` prevents `TaskDispatcher` from misclassifying a cancellation-induced `SIGINT` exit as `'failed'`, `TaskResultPublisher` deduplicates concurrent `publish()` calls per task, and `Orchestrator.close()` cleanly removes all listeners.
+4. **Owned Subtree Termination (`DesktopCommanderManager`):** On Linux, signals are delivered strictly to descendants discovered in `/proc/<pid>/task/*/children` under the owned child PID prior to signaling the launcher child itself, preventing orphaned wrapper subtrees while preserving external host processes.
+5. **Renderer Crash Auto-Recovery (`src/main/window.ts`):** Added a bounded `render-process-gone` recovery handler (up to 2 reloads within 30 seconds on non-clean exit before showing the escaped fallback error page) and `responsive` recovery logging.
+6. **Transaction Safety, Long-Session Windowing & Indexes (`MessageRepository`, `EventRepository`, `009-performance-indexes.ts`):** Replaced manual `BEGIN`/`ROLLBACK` in `MessageRepository` with `withTransaction()`, added `tail` pagination (default 200-item chronological tail window at the IPC boundary so conversations >50 messages and >100 events never silently truncate), optimized `getTaskTrace()` via indexed `UNION`, batched `BridgeService.syncWorkspaceIndex()` to 3 queries, parallelized `GitService.getTaskDiff()` with bounded concurrency (`8`), and windowed/memoized `ConversationStream` at 120 initial entries.
+
+Reproducible scale stress and sustained soak harnesses are available in `scripts/stress-phase7.mjs` and `scripts/soak-phase7.mjs`.
+
+For instructions on running these reliability tests and quality gates locally and in CI, see [`docs/ci-and-quality-gates.md`](ci-and-quality-gates.md).

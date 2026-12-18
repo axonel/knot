@@ -19,10 +19,9 @@ To ensure every commit and pull request remains stable, predictable, and hardene
 
 ## 2. GitHub Actions CI Pipeline Architecture
 
-The workflow is defined in [`.github/workflows/ci.yml`](file:///home/roonakyadav/Projects/knot/.github/workflows/ci.yml) and executes on:
+The CI workflow is defined in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (plus manual release candidate checksums in [`.github/workflows/release.yml`](../.github/workflows/release.yml)) and executes on:
 - Pull requests targeting `main`.
-- Pushes to `main`.
-- Pushes to `feat/threadline-branding-desktop-commander-manager` and `feat/**` branches.
+- Pushes to `main` and `feat/**` branches.
 - Manual execution via `workflow_dispatch`.
 
 ```mermaid
@@ -38,36 +37,37 @@ flowchart TD
 
 | Job | Name | Tooling / Script | Key Verifications |
 |---|---|---|---|
-| **Job A** | `static-validation` | `tsc --noEmit`<br>`eslint src`<br>`scripts/audit-dependencies.mjs` | Full TypeScript type checking, ESLint static analysis, and zero unhandled dependency vulnerabilities. |
-| **Job B** | `test-suite` | `vitest run`<br>`@vitest/coverage-v8` | Unit and security regression suite across all 27 test files (281 tests). Exports JUnit XML and coverage reports. |
-| **Job C** | `production-build` | `vite build` | Production Vite bundles for renderer (`dist/renderer/index.html`), main process (`dist/main/index.js`), and preload (`dist/preload/index.js`). |
-| **Job D** | `linux-packaging` | `electron-builder`<br>`scripts/verify-packaging.mjs` | Builds Linux AppImage and directory; verifies binary execution permissions, `app.asar`, and scans for credential leaks. |
+| **Job A** | `static-validation` | `tsc --noEmit`<br>`eslint src tests`<br>`scripts/audit-dependencies.mjs` | Full TypeScript type checking, ESLint static analysis, and dependency vulnerability audit. |
+| **Job B** | `test-suite` | `vitest run`<br>`@vitest/coverage-v8` | Unit, integration, reliability, and security regression suite across all 51 test files (416 tests, excluding host-only smoke test). Exports JUnit XML and coverage reports. |
+| **Job C** | `production-build` | `vite build` | Production Vite bundles for renderer (`dist/renderer/index.html`), main process (`dist/main/index.js`), and CommonJS preload (`dist/preload/index.cjs`). |
+| **Job D** | `linux-packaging` | `electron-builder`<br>`scripts/verify-packaging.mjs` | Builds Linux AppImage and directory; verifies binary execution permissions, `app.asar` contents, and scans for credential leaks or unintended artifacts. |
 
 ---
 
 ## 3. Dependency Security Auditing
 
-Automated dependency auditing is executed by [`scripts/audit-dependencies.mjs`](file:///home/roonakyadav/Projects/knot/scripts/audit-dependencies.mjs).
+Automated dependency auditing is executed by [`scripts/audit-dependencies.mjs`](../scripts/audit-dependencies.mjs).
 
 ### Audit Policies
 1. **Production Dependencies:** **Zero-tolerance policy.** Any vulnerability reported in production dependencies (`package.json` `dependencies`) immediately fails the build. No exceptions are permitted.
 2. **Build / Dev Tooling Dependencies:** Any dev dependency vulnerability will fail the build unless it has been explicitly reviewed, documented, and registered with a justification, tooling context, and expiration date in `DOCUMENTED_AUDIT_EXCEPTIONS`.
 
-### Active Documented Exception
-- **Advisory:** `GHSA-g3hv-75wg-m249` (`minimatch` Denial of Service via glob amplification)
-- **Affected Path:** `electron-builder > app-builder-lib > minimatch` and `electron-builder > @electron/universal > minimatch`
-- **Scope:** `devDependency` (Build / packaging tooling only; never bundled into the runtime application bundle `dist/` or `app.asar`).
-- **Remediation Blocker:** Upstream fix in `electron-builder` requires downgrading to v25 which breaks Electron 45 compatibility.
-- **Review Expiration:** `2027-05-30`
+### Current Audit Posture & Documented Exception
+- **Production dependencies:** **0 vulnerabilities** (`npm audit --omit=dev`).
+- **Remediated via scoped overrides (`package.json`):** `app-builder-lib > tar` (`^8.1.9`), `node-gyp > tar` (`^8.1.9`), `app-builder-lib > minimatch` & `@electron/universal > minimatch` (`^11.0.17`), `app-builder-lib > @electron/asar` (`^4.3.4`), and `@electron/asar > glob` (`^14.0.9`), eliminating 23 of the 24 upstream `electron-builder@26.18.0` dev-tooling advisories (all `tar`, `minimatch`, and ASAR `glob` findings).
+- **Remaining Explicit Exception (`GHSA-c6wh-w8c3-cv3g`):** `glob@7.2.3` (`moderate`, absolute `ignore` pattern bypass when `root`/`cwd` contains braces) under `electron-builder > app-builder-lib > electron-builder-squirrel-windows > electron-winstaller > temp@0.9.4 > rimraf@2.6.3`.
+  - **Scope & Risk:** `lockfile-dev-only` Windows Squirrel packaging chain; never bundled into `app.asar` and never executed on Linux builds. Even inside `temp@0.9.4`, `rimrafSync` only cleans `os.tmpdir()` directories without passing glob `ignore` patterns.
+  - **Remediation Blocker:** `temp@0.9.4` calls callback-based `rimraf@2` APIs incompatible with `glob >= 9`; awaiting `electron-builder` v27.
+  - **Review Expiration:** `2027-06-18` (narrowly scoped to `node_modules/glob`).
 
 ---
 
 ## 4. Packaging Verification Gate
 
-Packaging verification is automated by [`scripts/verify-packaging.mjs`](file:///home/roonakyadav/Projects/knot/scripts/verify-packaging.mjs). It validates the build output after `npm run pack`:
-1. **AppImage Artifact:** Verifies that `release/Knot-1.0.0.AppImage` exists and has non-zero size (> 10 MB).
-2. **Unpacked Binary:** Verifies that `release/linux-unpacked/knot` exists, is an executable binary, and possesses POSIX `+x` permissions.
-3. **Application Archive:** Verifies that `release/linux-unpacked/resources/app.asar` exists and contains the packaged application (> 1 MB).
+Packaging verification validates either `release/` (default) or an isolated candidate directory via `--dir <path>`:
+1. **AppImage Artifact:** Verifies that `Knot-1.0.0.AppImage` exists and has non-zero size (> 10 MB).
+2. **Unpacked Binary:** Verifies that `linux-unpacked/knot` exists, is an executable binary, and possesses POSIX `+x` permissions.
+3. **Application Archive & ASAR Deep Scan:** Verifies `resources/app.asar` exists (> 1 MB), extracts its header file listing, and checks that renderer assets appear once and no installers, databases, source maps, `.d.ts`, or credential files entered the archive.
 4. **Secret Leak Detection:** Recursively inspects the unpacked distribution directory to guarantee no `.env`, `*.pem`, `*.key`, `id_rsa`, or credential files are packaged.
 
 ---
@@ -99,6 +99,10 @@ npm run build
 # 7. Linux Packaging & Artifact Verification
 npm run package:dir
 node scripts/verify-packaging.mjs
+
+# 8. Scale Stress & Sustained Stability Soak (Isolated Temp Workspace)
+node scripts/stress-phase7.mjs
+node scripts/soak-phase7.mjs --duration-seconds=1800
 ```
 
 ---
@@ -183,7 +187,7 @@ When enabling branch protection in GitHub repository settings (`Settings > Branc
 A pull request is considered **Done** and eligible for merge only when:
 - [ ] TypeScript compiles cleanly with zero errors (`npm run typecheck`).
 - [ ] ESLint passes with zero warnings or errors (`npm run lint`).
-- [ ] All 27 automated test files and 281+ tests pass cleanly (`npm test`).
+- [ ] All 51 automated test files and 416 tests pass cleanly (`npm run test:ci`).
 - [ ] Dependency security audit passes with zero unreviewed vulnerabilities (`node scripts/audit-dependencies.mjs`).
 - [ ] Production build succeeds and all entrypoint bundles are verified (`npm run build`).
 - [ ] Linux packaging succeeds and passes integrity and leak verification (`node scripts/verify-packaging.mjs`).

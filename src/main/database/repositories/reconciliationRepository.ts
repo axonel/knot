@@ -79,7 +79,7 @@ export class ReconciliationRepository {
 
   public getLatest(): ReconciliationReport | null {
     const row = this.db
-      .prepare('SELECT * FROM reconciliation_history ORDER BY reconciled_at DESC LIMIT 1')
+      .prepare('SELECT * FROM reconciliation_history ORDER BY reconciled_at DESC, rowid DESC LIMIT 1')
       .get() as unknown as ReconciliationHistoryRecord | undefined;
 
     return row ? this.mapRow(row) : null;
@@ -87,7 +87,7 @@ export class ReconciliationRepository {
 
   public list(limit = 10): ReconciliationReport[] {
     const rows = (this.db
-      .prepare('SELECT * FROM reconciliation_history ORDER BY reconciled_at DESC LIMIT ?')
+      .prepare('SELECT * FROM reconciliation_history ORDER BY reconciled_at DESC, rowid DESC LIMIT ?')
       .all(limit) as unknown) as ReconciliationHistoryRecord[];
 
     return rows.map((r) => this.mapRow(r));

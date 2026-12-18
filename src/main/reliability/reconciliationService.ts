@@ -366,8 +366,11 @@ export class ReconciliationService {
     const bridgeLifecycle = this.bridgeService.getLifecycleState();
 
     let dbAvailable = true;
-    let dbVersion = 7;
+    let dbVersion = 0;
     let dbError: string | null = null;
+    let dbPath = ':unknown:';
+    let walMode = false;
+    let busyTimeout = 0;
     let runningTasksCount = 0;
     let queuedTasksCount = 0;
     let awaitingApprovalCount = 0;
@@ -378,6 +381,23 @@ export class ReconciliationService {
       if (vRow && typeof vRow.version === 'number') {
         dbVersion = vRow.version;
       }
+
+      const dbListRows = this.dbService.db.prepare('PRAGMA database_list').all() as Array<{
+        name: string;
+        file: string;
+      }>;
+      const mainDb = dbListRows.find((r) => r.name === 'main');
+      dbPath = mainDb?.file ? mainDb.file : ':memory:';
+
+      const journalRow = this.dbService.db.prepare('PRAGMA journal_mode').get() as
+        | { journal_mode?: string }
+        | undefined;
+      walMode = journalRow?.journal_mode?.toLowerCase() === 'wal';
+
+      const timeoutRow = this.dbService.db.prepare('PRAGMA busy_timeout').get() as
+        | { timeout?: number; busy_timeout?: number }
+        | undefined;
+      busyTimeout = Number(timeoutRow?.timeout ?? timeoutRow?.busy_timeout ?? 0);
 
       const counts = (this.dbService.db
         .prepare(`
@@ -447,10 +467,10 @@ export class ReconciliationService {
       timestamp: new Date().toISOString(),
       database: {
         available: dbAvailable,
-        path: ':default:',
+        path: dbPath,
         version: dbVersion,
-        walMode: true,
-        busyTimeout: 5000,
+        walMode,
+        busyTimeout,
         error: dbError,
       },
       bridge: {

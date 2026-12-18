@@ -32,16 +32,21 @@ export class StreamParser extends EventEmitter {
       return;
     }
 
-    let newlineIndex = this.buffer.indexOf('\n');
+    let start = 0;
+    let newlineIndex = this.buffer.indexOf('\n', start);
     while (newlineIndex !== -1) {
-      const line = this.buffer.slice(0, newlineIndex).trim();
-      this.buffer = this.buffer.slice(newlineIndex + 1);
+      const line = this.buffer.slice(start, newlineIndex).trim();
+      start = newlineIndex + 1;
 
       if (line.length > 0) {
         this.processLine(line);
       }
 
-      newlineIndex = this.buffer.indexOf('\n');
+      newlineIndex = this.buffer.indexOf('\n', start);
+    }
+
+    if (start > 0) {
+      this.buffer = this.buffer.slice(start);
     }
   }
 

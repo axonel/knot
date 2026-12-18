@@ -62,7 +62,11 @@ export function withTransaction<T>(db: DatabaseSync, fn: () => T): T {
     db.exec('COMMIT;');
     return result;
   } catch (err) {
-    db.exec('ROLLBACK;');
+    try {
+      db.exec('ROLLBACK;');
+    } catch {
+      // Preserve original error if SQLite already rolled back the transaction
+    }
     throw err;
   }
 }

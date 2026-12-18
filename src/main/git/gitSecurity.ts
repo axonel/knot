@@ -63,9 +63,15 @@ export function validateRelativeFilePath(filePath: string, repoRoot: string): st
     throw new Error('Invalid file path containing null bytes.');
   }
 
-  // Normalize path and reject absolute paths
-  const normalized = path.normalize(filePath).replace(/^(\.\/)+/, '');
-  if (path.isAbsolute(normalized) || normalized.startsWith('..' + path.sep) || normalized === '..') {
+  // Reject Windows-style backslash traversal segments as well as POSIX traversal
+  const posixCandidate = filePath.replace(/\\/g, '/');
+  const normalized = path.posix.normalize(posixCandidate).replace(/^(\.\/)+/, '');
+  if (
+    path.isAbsolute(filePath) ||
+    path.posix.isAbsolute(normalized) ||
+    normalized.startsWith('../') ||
+    normalized === '..'
+  ) {
     throw new Error(`Path traversal attempt detected in path: "${filePath}".`);
   }
 
@@ -76,10 +82,17 @@ export function validateRelativeFilePath(filePath: string, repoRoot: string): st
     throw new Error(`Path traversal attempt detected: "${filePath}" escapes repository.`);
   }
 
-  // If the file exists, check realpath for symlink escape
-  if (fs.existsSync(fullPath)) {
-    const canonicalFile = fs.realpathSync(fullPath);
-    if (canonicalFile !== canonicalRoot && !canonicalFile.startsWith(canonicalRoot + path.sep)) {
+  // Walk up to the nearest existing ancestor so symlinked parent directories cannot escape repoRoot
+  let cursor = fullPath;
+  while (!fs.existsSync(cursor)) {
+    const parent = path.dirname(cursor);
+    if (parent === cursor) break;
+    cursor = parent;
+  }
+
+  if (fs.existsSync(cursor)) {
+    const canonicalAncestor = fs.realpathSync(cursor);
+    if (canonicalAncestor !== canonicalRoot && !canonicalAncestor.startsWith(canonicalRoot + path.sep)) {
       throw new Error(`Symlink escape attempt detected: "${filePath}" resolves outside repository.`);
     }
   }

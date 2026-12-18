@@ -183,17 +183,29 @@ export class BridgeService {
 
   public syncWorkspaceIndex(): void {
     try {
+      // Batch-fetch projects, active sessions, and tasks in 3 queries instead of O(P * S) queries
       const projects = this.dbService.projects.list();
-      const sessionsByProject = new Map<string, Session[]>();
-      const tasksBySession = new Map<string, Task[]>();
+      const allSessions = this.dbService.sessions.listAll();
+      const allTasks = this.dbService.tasks.listAll();
 
-      for (const p of projects) {
-        const sessions = this.dbService.sessions.listByProject(p.id);
-        sessionsByProject.set(p.id, sessions);
-        for (const s of sessions) {
-          const tasks = this.dbService.tasks.listBySession(s.id);
-          tasksBySession.set(s.id, tasks);
+      const sessionsByProject = new Map<string, Session[]>();
+      for (const s of allSessions) {
+        let list = sessionsByProject.get(s.projectId);
+        if (!list) {
+          list = [];
+          sessionsByProject.set(s.projectId, list);
         }
+        list.push(s);
+      }
+
+      const tasksBySession = new Map<string, Task[]>();
+      for (const t of allTasks) {
+        let list = tasksBySession.get(t.sessionId);
+        if (!list) {
+          list = [];
+          tasksBySession.set(t.sessionId, list);
+        }
+        list.push(t);
       }
 
       writeWorkspaceIndex(this.bridgeRoot, projects, sessionsByProject, tasksBySession);
@@ -275,7 +287,7 @@ export class BridgeService {
 
     let sessionPaths: SessionBridgePaths | null = null;
     let effectiveProjectId = this.activeProjectId;
-    if (targetSessionId && !effectiveProjectId) {
+    if (targetSessionId) {
       const sess = this.dbService.sessions.get(targetSessionId);
       if (sess) {
         effectiveProjectId = sess.projectId;
@@ -591,10 +603,21 @@ export class BridgeService {
   public async handleInboundAccepted(parsedMessage: ParsedBridgeMessage): Promise<void> {
     const { id, projectId, sessionId, sender, recipient, type } = parsedMessage.metadata;
 
-    // Verify session exists in DB
+    // Verify session exists in DB and belongs to the claimed project
     const session = this.dbService.sessions.get(sessionId);
     if (!session) {
       console.error(`[BridgeService] Unknown session ${sessionId} for inbound message ${id}`);
+      return;
+    }
+    if (session.projectId !== projectId) {
+      console.error(
+        `[BridgeService] Cross-project mismatch rejected for inbound message ${id}: session ${sessionId} belongs to project ${session.projectId}, not ${projectId}`
+      );
+      this.emitEvent('error', {
+        error: `Cross-project mismatch for inbound message ${id}`,
+        sessionId,
+        projectId,
+      });
       return;
     }
 
@@ -685,6 +708,18 @@ export class BridgeService {
       }
 
       let existingDoc = rawContextId ? this.dbService.context.get(rawContextId) : null;
+      if (existingDoc && existingDoc.projectId !== projectId) {
+        console.warn(
+          `[BridgeService] Cross-project context update rejected: document ${rawContextId} belongs to project ${existingDoc.projectId}, not ${projectId}`
+        );
+        this.emitEvent('context-conflict', {
+          contextId: rawContextId,
+          projectId,
+          sessionId,
+          reason: `Cross-project context update rejected for document ${rawContextId}`,
+        });
+        return;
+      }
       let resultDoc: ContextDocument | null = null;
 
       try {
@@ -718,7 +753,7 @@ export class BridgeService {
             },
           });
 
-          this.emitEvent('context-updated' as any, {
+          this.emitEvent('context-updated', {
             context: resultDoc,
             projectId,
             sessionId,
@@ -755,7 +790,7 @@ export class BridgeService {
             },
           });
 
-          this.emitEvent('context-created' as any, {
+          this.emitEvent('context-created', {
             context: resultDoc,
             projectId,
             sessionId,
@@ -783,7 +818,7 @@ export class BridgeService {
           },
         });
 
-        this.emitEvent('context-conflict' as any, {
+        this.emitEvent('context-conflict', {
           contextId: rawContextId,
           projectId,
           sessionId,
@@ -916,7 +951,7 @@ export class BridgeService {
       const session = this.dbService.sessions.get(sessionId);
       if (!project || !session) return;
 
-      const messages = this.dbService.messages.listBySession(sessionId, { limit: 1000 });
+      const messages = this.dbService.messages.listBySession(sessionId, { limit: 1000, tail: true });
       writeCanonicalConversation(sessionDir, project, session, messages);
     } catch (err) {
       console.error('[BridgeService] Failed to sync canonical conversation:', err);

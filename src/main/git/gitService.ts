@@ -82,6 +82,26 @@ export class GitService {
       throw new Error(`Execution rejected: git subcommand "${subCommand}" is not in the read-only whitelist.`);
     }
 
+    // Prevent mutating flags/operations under the allowed `branch` subcommand
+    if (subCommand === 'branch') {
+      const allowedBranchFlags = new Set(['--show-current', '--list', '-a', '--all', '-r', '--remotes', '-v', '-vv', '--verbose']);
+      for (const arg of args.slice(1)) {
+        if (!allowedBranchFlags.has(arg)) {
+          throw new Error(`Execution rejected: git branch argument "${arg}" is not permitted in read-only mode.`);
+        }
+      }
+    }
+
+    const safeArgs = ['-c', 'core.fsmonitor=false', ...args];
+    if ((subCommand === 'diff' || subCommand === 'diff-tree' || subCommand === 'show') && !args.includes('--no-ext-diff')) {
+      const separatorIdx = safeArgs.indexOf('--');
+      if (separatorIdx !== -1) {
+        safeArgs.splice(separatorIdx, 0, '--no-ext-diff');
+      } else {
+        safeArgs.push('--no-ext-diff');
+      }
+    }
+
     const timeoutMs = options?.timeoutMs ?? GIT_EXECUTION_TIMEOUT_MS;
     const maxBuffer = options?.maxBufferBytes ?? GIT_MAX_BUFFER_BYTES;
 
@@ -90,7 +110,7 @@ export class GitService {
       let stderr = '';
       let killed = false;
 
-      const child = spawn('git', args, {
+      const child = spawn('git', safeArgs, {
         cwd,
         shell: false,
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -372,13 +392,27 @@ export class GitService {
     repoRoot: string,
     relPath: string
   ): Promise<{ diff?: string; hunks: DiffHunk[]; additions: number; deletions: number; omittedReason?: 'binary' | 'large_file' | 'sensitive_file' | 'encoding_error' | 'empty' }> {
-    const fullPath = path.resolve(repoRoot, relPath);
-    if (!fs.existsSync(fullPath)) {
+    let safeRelPath: string;
+    try {
+      safeRelPath = validateRelativeFilePath(relPath, repoRoot);
+    } catch {
+      return { hunks: [], additions: 0, deletions: 0, omittedReason: 'sensitive_file' };
+    }
+
+    const fullPath = path.resolve(repoRoot, safeRelPath);
+    let lstat: fs.Stats;
+    try {
+      lstat = fs.lstatSync(fullPath);
+    } catch {
       return { hunks: [], additions: 0, deletions: 0, omittedReason: 'empty' };
     }
 
-    const stat = fs.statSync(fullPath);
-    if (stat.size > MAX_DIFF_SIZE_CHARS) {
+    // Never follow symlinks or read non-regular files when diffing untracked entries
+    if (lstat.isSymbolicLink() || !lstat.isFile()) {
+      return { hunks: [], additions: 0, deletions: 0, omittedReason: 'sensitive_file' };
+    }
+
+    if (lstat.size > MAX_DIFF_SIZE_CHARS) {
       return { hunks: [], additions: 0, deletions: 0, omittedReason: 'large_file' };
     }
 
@@ -447,7 +481,7 @@ export class GitService {
     let attributionConfidence: 'high' | 'medium' | 'low' = 'high';
     let repositoryChangedSinceCompletion = false;
 
-    if (!boundary) {
+    if (!boundary || !boundary.start) {
       attributionConfidence = 'low';
       attributionNotes.push('No task boundary snapshot was captured for this task; displaying current repository working-tree state.');
     } else {
@@ -477,6 +511,8 @@ export class GitService {
     let commitMetadata: TaskGitInspectionResult['commitMetadata'] = null;
     const verifiedCommit = boundary?.verifiedCommitHash;
 
+    const DIFF_CONCURRENCY = 8;
+
     if (verifiedCommit) {
       try {
         const logRes = await this.runGit(
@@ -498,6 +534,7 @@ export class GitService {
           canonicalRepo
         );
         const tokens = diffTreeRes.stdout.split('\0').filter(Boolean);
+        const commitEntries: FileDiffEntry[] = [];
         let idx = 0;
         while (idx < tokens.length) {
           const statusChar = tokens[idx];
@@ -511,7 +548,7 @@ export class GitService {
           else if (statusChar === 'D') changeType = 'deleted';
           else if (statusChar.startsWith('R')) changeType = 'renamed';
 
-          const entry: FileDiffEntry = {
+          commitEntries.push({
             path: filePath,
             changeType,
             additions: 0,
@@ -520,40 +557,24 @@ export class GitService {
             isUntracked: false,
             provenance: 'git-derived',
             attributionReason: `Committed in verified task commit ${verifiedCommit.slice(0, 8)}.`,
-          };
+          });
+        }
 
-          if (isSensitiveFilePath(filePath)) {
+        await this.mapWithConcurrency(commitEntries, DIFF_CONCURRENCY, async (entry) => {
+          if (isSensitiveFilePath(entry.path)) {
             entry.omittedReason = 'sensitive_file';
             entry.attributionReason = 'Contents omitted for security: file may contain sensitive credentials or keys.';
           } else {
-            try {
-              const diffRes = await this.runGit(
-                ['diff-tree', '-p', '--no-commit-id', verifiedCommit, '--', filePath],
-                canonicalRepo,
-                { allowNonZeroExit: true }
-              );
-              if (diffRes.stdout.length > MAX_DIFF_SIZE_CHARS) {
-                entry.omittedReason = 'large_file';
-              } else if (diffRes.stdout.includes('Binary files')) {
-                entry.omittedReason = 'binary';
-              } else if (containsSensitiveSecrets(diffRes.stdout)) {
-                entry.omittedReason = 'sensitive_file';
-              } else {
-                const parsed = this.parseUnifiedDiff(diffRes.stdout);
-                entry.diff = diffRes.stdout;
-                entry.hunks = parsed.hunks;
-                entry.additions = parsed.additions;
-                entry.deletions = parsed.deletions;
-                if (!entry.diff.trim()) {
-                  entry.omittedReason = 'empty';
-                }
-              }
-            } catch {
-              entry.omittedReason = 'empty';
-            }
+            await this.populateEntryDiff(
+              entry,
+              ['diff-tree', '-p', '--no-commit-id', verifiedCommit, '--', entry.path],
+              canonicalRepo
+            );
           }
+        });
 
-          fileEntriesMap.set(filePath, entry);
+        for (const entry of commitEntries) {
+          fileEntriesMap.set(entry.path, entry);
         }
       } catch (err) {
         attributionNotes.push(`Could not inspect verified commit ${verifiedCommit}: ${err instanceof Error ? err.message : String(err)}`);
@@ -561,11 +582,12 @@ export class GitService {
     }
 
     // 2. Working tree staged changes
+    const stagedPending: FileDiffEntry[] = [];
     for (const stagedFile of currentStatus.stagedFiles) {
       if (fileEntriesMap.has(stagedFile)) continue;
 
-      const isUncertain = Boolean(boundary && !boundary.start.isClean && boundary.start.stagedFiles.includes(stagedFile));
-      const entry: FileDiffEntry = {
+      const isUncertain = Boolean(boundary?.start && !boundary.start.isClean && boundary.start.stagedFiles.includes(stagedFile));
+      stagedPending.push({
         path: stagedFile,
         changeType: 'modified',
         additions: 0,
@@ -576,41 +598,26 @@ export class GitService {
         attributionReason: isUncertain
           ? 'File was already staged at task start baseline.'
           : 'Staged change in Git working tree.',
-      };
-
-      if (isSensitiveFilePath(stagedFile)) {
+      });
+    }
+    await this.mapWithConcurrency(stagedPending, DIFF_CONCURRENCY, async (entry) => {
+      if (isSensitiveFilePath(entry.path)) {
         entry.omittedReason = 'sensitive_file';
       } else {
-        try {
-          const diffRes = await this.runGit(['diff', '--cached', '--', stagedFile], canonicalRepo, { allowNonZeroExit: true });
-          if (diffRes.stdout.length > MAX_DIFF_SIZE_CHARS) {
-            entry.omittedReason = 'large_file';
-          } else if (diffRes.stdout.includes('Binary files')) {
-            entry.omittedReason = 'binary';
-          } else if (containsSensitiveSecrets(diffRes.stdout)) {
-            entry.omittedReason = 'sensitive_file';
-          } else {
-            const parsed = this.parseUnifiedDiff(diffRes.stdout);
-            entry.diff = diffRes.stdout;
-            entry.hunks = parsed.hunks;
-            entry.additions = parsed.additions;
-            entry.deletions = parsed.deletions;
-            if (!entry.diff.trim()) entry.omittedReason = 'empty';
-          }
-        } catch {
-          entry.omittedReason = 'empty';
-        }
+        await this.populateEntryDiff(entry, ['diff', '--cached', '--', entry.path], canonicalRepo);
       }
-
-      fileEntriesMap.set(stagedFile, entry);
+    });
+    for (const entry of stagedPending) {
+      fileEntriesMap.set(entry.path, entry);
     }
 
     // 3. Working tree unstaged changes
+    const unstagedPending: FileDiffEntry[] = [];
     for (const unstagedFile of currentStatus.unstagedFiles) {
       if (fileEntriesMap.has(unstagedFile)) continue;
 
-      const isUncertain = Boolean(boundary && !boundary.start.isClean && boundary.start.unstagedFiles.includes(unstagedFile));
-      const entry: FileDiffEntry = {
+      const isUncertain = Boolean(boundary?.start && !boundary.start.isClean && boundary.start.unstagedFiles.includes(unstagedFile));
+      unstagedPending.push({
         path: unstagedFile,
         changeType: 'modified',
         additions: 0,
@@ -621,41 +628,26 @@ export class GitService {
         attributionReason: isUncertain
           ? 'File was already unstaged at task start baseline.'
           : 'Unstaged modification in Git working tree.',
-      };
-
-      if (isSensitiveFilePath(unstagedFile)) {
+      });
+    }
+    await this.mapWithConcurrency(unstagedPending, DIFF_CONCURRENCY, async (entry) => {
+      if (isSensitiveFilePath(entry.path)) {
         entry.omittedReason = 'sensitive_file';
       } else {
-        try {
-          const diffRes = await this.runGit(['diff', '--', unstagedFile], canonicalRepo, { allowNonZeroExit: true });
-          if (diffRes.stdout.length > MAX_DIFF_SIZE_CHARS) {
-            entry.omittedReason = 'large_file';
-          } else if (diffRes.stdout.includes('Binary files')) {
-            entry.omittedReason = 'binary';
-          } else if (containsSensitiveSecrets(diffRes.stdout)) {
-            entry.omittedReason = 'sensitive_file';
-          } else {
-            const parsed = this.parseUnifiedDiff(diffRes.stdout);
-            entry.diff = diffRes.stdout;
-            entry.hunks = parsed.hunks;
-            entry.additions = parsed.additions;
-            entry.deletions = parsed.deletions;
-            if (!entry.diff.trim()) entry.omittedReason = 'empty';
-          }
-        } catch {
-          entry.omittedReason = 'empty';
-        }
+        await this.populateEntryDiff(entry, ['diff', '--', entry.path], canonicalRepo);
       }
-
-      fileEntriesMap.set(unstagedFile, entry);
+    });
+    for (const entry of unstagedPending) {
+      fileEntriesMap.set(entry.path, entry);
     }
 
     // 4. Untracked files
+    const untrackedPending: FileDiffEntry[] = [];
     for (const untrackedFile of currentStatus.untrackedFiles) {
       if (fileEntriesMap.has(untrackedFile)) continue;
 
-      const isUncertain = Boolean(boundary && !boundary.start.isClean && boundary.start.untrackedFiles.includes(untrackedFile));
-      const entry: FileDiffEntry = {
+      const isUncertain = Boolean(boundary?.start && !boundary.start.isClean && boundary.start.untrackedFiles.includes(untrackedFile));
+      untrackedPending.push({
         path: untrackedFile,
         changeType: 'untracked',
         additions: 0,
@@ -666,20 +658,22 @@ export class GitService {
         attributionReason: isUncertain
           ? 'File was already untracked at task start baseline.'
           : 'Untracked new file created in working tree.',
-      };
-
-      if (isSensitiveFilePath(untrackedFile)) {
+      });
+    }
+    await this.mapWithConcurrency(untrackedPending, DIFF_CONCURRENCY, async (entry) => {
+      if (isSensitiveFilePath(entry.path)) {
         entry.omittedReason = 'sensitive_file';
       } else {
-        const untrackedDiff = await this.formatUntrackedFileDiff(canonicalRepo, untrackedFile);
+        const untrackedDiff = await this.formatUntrackedFileDiff(canonicalRepo, entry.path);
         entry.diff = untrackedDiff.diff;
         entry.hunks = untrackedDiff.hunks;
         entry.additions = untrackedDiff.additions;
         entry.deletions = untrackedDiff.deletions;
         entry.omittedReason = untrackedDiff.omittedReason;
       }
-
-      fileEntriesMap.set(untrackedFile, entry);
+    });
+    for (const entry of untrackedPending) {
+      fileEntriesMap.set(entry.path, entry);
     }
 
     // 5. Antigravity-reported changed files not present in Git changes
@@ -726,10 +720,10 @@ export class GitService {
       sessionId: session.id,
       repositoryPath: canonicalRepo,
       branch: currentStatus.branch,
-      startHead: boundary?.start.head || null,
+      startHead: boundary?.start?.head || null,
       endHead: boundary?.end?.head || null,
       currentHead: currentStatus.head,
-      isCleanAtStart: boundary?.start.isClean ?? false,
+      isCleanAtStart: boundary?.start?.isClean ?? false,
       isCleanAtEnd: boundary?.end?.isClean ?? currentStatus.isClean,
       repositoryChangedSinceCompletion,
       attributionConfidence,
@@ -748,6 +742,56 @@ export class GitService {
         uncertainCount,
       },
     };
+  }
+
+  /**
+   * Populates diff hunks and redaction checks for a single FileDiffEntry using git diff output.
+   */
+  private async populateEntryDiff(
+    entry: FileDiffEntry,
+    gitArgs: string[],
+    canonicalRepo: string
+  ): Promise<void> {
+    try {
+      const diffRes = await this.runGit(gitArgs, canonicalRepo, { allowNonZeroExit: true });
+      if (diffRes.stdout.length > MAX_DIFF_SIZE_CHARS) {
+        entry.omittedReason = 'large_file';
+      } else if (diffRes.stdout.includes('Binary files')) {
+        entry.omittedReason = 'binary';
+      } else if (containsSensitiveSecrets(diffRes.stdout)) {
+        entry.omittedReason = 'sensitive_file';
+      } else {
+        const parsed = this.parseUnifiedDiff(diffRes.stdout);
+        entry.diff = diffRes.stdout;
+        entry.hunks = parsed.hunks;
+        entry.additions = parsed.additions;
+        entry.deletions = parsed.deletions;
+        if (!entry.diff.trim()) {
+          entry.omittedReason = 'empty';
+        }
+      }
+    } catch {
+      entry.omittedReason = 'empty';
+    }
+  }
+
+  private async mapWithConcurrency<T>(
+    items: T[],
+    concurrency: number,
+    worker: (item: T) => Promise<void>
+  ): Promise<void> {
+    if (items.length === 0) return;
+    let cursor = 0;
+    const workerCount = Math.min(Math.max(1, concurrency), items.length);
+    await Promise.all(
+      Array.from({ length: workerCount }, async () => {
+        while (true) {
+          const idx = cursor++;
+          if (idx >= items.length) return;
+          await worker(items[idx]);
+        }
+      })
+    );
   }
 
   /**

@@ -15,6 +15,11 @@ export interface PublishTaskResultOptions {
 }
 
 export class TaskResultPublisher {
+  private inFlightPublishes = new Map<
+    string,
+    Promise<{ messageId: string; filePath: string; deterministicFilePath: string }>
+  >();
+
   constructor(
     private bridgeRoot: string,
     private dbService: DatabaseService
@@ -25,7 +30,27 @@ export class TaskResultPublisher {
     filePath: string;
     deterministicFilePath: string;
   }> {
-    const { task, agentResponse } = options;
+    const taskId = options.task.id;
+    const existingFlight = this.inFlightPublishes.get(taskId);
+    if (existingFlight) {
+      return existingFlight;
+    }
+
+    const promise = this.publishInternal(options).finally(() => {
+      this.inFlightPublishes.delete(taskId);
+    });
+    this.inFlightPublishes.set(taskId, promise);
+    return promise;
+  }
+
+  private async publishInternal(options: PublishTaskResultOptions): Promise<{
+    messageId: string;
+    filePath: string;
+    deterministicFilePath: string;
+  }> {
+    const { agentResponse } = options;
+    // Always re-read task from SQLite to inspect the latest persisted resultMessageId
+    const task = this.dbService.tasks.get(options.task.id) || options.task;
     const session = this.dbService.sessions.get(task.sessionId);
     if (!session) {
       throw new Error(`Session "${task.sessionId}" not found.`);
@@ -180,8 +205,8 @@ ${summary}
       },
     });
 
-    // 6. Sync canonical conversation
-    const messages = this.dbService.messages.listBySession(session.id, { limit: 1000 });
+    // 6. Sync canonical conversation (latest 1000 messages)
+    const messages = this.dbService.messages.listBySession(session.id, { limit: 1000, tail: true });
     writeCanonicalConversation(paths.sessionDir, project, session, messages);
 
     return {

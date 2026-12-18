@@ -54,6 +54,7 @@ const api: KnotApi = {
     archive: (id: string) => ipcRenderer.invoke('projects:archive', id),
     unarchive: (id: string) => ipcRenderer.invoke('projects:unarchive', id),
     selectDirectory: () => ipcRenderer.invoke('projects:selectDirectory'),
+    validateDirectory: (dirPath: string) => ipcRenderer.invoke('projects:validateDirectory', dirPath),
   },
 
   // Session Management API
@@ -182,6 +183,14 @@ const api: KnotApi = {
   // Security Boundaries & Threat Hardening API
   security: {
     getDiagnostics: (projectId?: string) => ipcRenderer.invoke('security:getDiagnostics', projectId),
+  },
+
+  // App Info & Environment Checks
+  app: {
+    getInfo: () => ipcRenderer.invoke('app:getInfo'),
+  },
+  environment: {
+    check: () => ipcRenderer.invoke('environment:check'),
   },
 };
 

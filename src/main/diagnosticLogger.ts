@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { sanitizeLogOutput, sanitizeObject } from './logSanitizer.js';
 
 export interface DiagnosticLoggerOptions {
   logDir?: string;
@@ -82,36 +83,43 @@ export class DiagnosticLogger {
 
   public write(level: 'INFO' | 'WARN' | 'ERROR' | 'DEBUG', message: string, meta?: unknown): void {
     const timestamp = new Date().toISOString();
+    const safeMessage = sanitizeLogOutput(message);
+    let safeMeta: unknown = undefined;
     let formattedMeta = '';
     if (meta !== undefined) {
       if (meta instanceof Error) {
-        formattedMeta = ` | Stack: ${meta.stack || meta.message}`;
-      } else if (typeof meta === 'object') {
+        safeMeta = meta;
+        formattedMeta = ` | Stack: ${sanitizeLogOutput(meta.stack || meta.message)}`;
+      } else if (typeof meta === 'object' && meta !== null) {
         try {
-          formattedMeta = ` | Data: ${JSON.stringify(meta)}`;
+          safeMeta = sanitizeObject(meta);
+          formattedMeta = ` | Data: ${sanitizeLogOutput(JSON.stringify(safeMeta))}`;
         } catch {
+          safeMeta = '[Unserializable]';
           formattedMeta = ` | Data: [Unserializable]`;
         }
       } else {
-        formattedMeta = ` | ${String(meta)}`;
+        safeMeta = typeof meta === 'string' ? sanitizeLogOutput(meta) : meta;
+        formattedMeta = ` | ${sanitizeLogOutput(String(meta))}`;
       }
     }
 
-    const logLine = `[${timestamp}] [${level}] ${message}${formattedMeta}\n`;
+    const logLine = `[${timestamp}] [${level}] ${safeMessage}${formattedMeta}\n`;
 
-    // Also write to terminal console
+    // Also write sanitized output to terminal console
+    const consoleMeta = meta instanceof Error ? sanitizeLogOutput(meta.stack || meta.message) : (safeMeta ?? '');
     if (level === 'ERROR') {
-      console.error(`[Knot] [${level}] ${message}`, meta ?? '');
+      console.error(`[Knot] [${level}] ${safeMessage}`, consoleMeta);
     } else if (level === 'WARN') {
-      console.warn(`[Knot] [${level}] ${message}`, meta ?? '');
+      console.warn(`[Knot] [${level}] ${safeMessage}`, consoleMeta);
     } else {
-      console.log(`[Knot] [${level}] ${message}`, meta ?? '');
+      console.log(`[Knot] [${level}] ${safeMessage}`, consoleMeta);
     }
 
     try {
       this.ensureLogDir();
       this.rotateLogsIfNeeded();
-      fs.appendFileSync(this.logFilePath, logLine, 'utf-8');
+      fs.appendFileSync(this.logFilePath, logLine, { encoding: 'utf-8', mode: 0o600 });
     } catch (err) {
       console.error('[Knot Logger] Failed to write to log file:', err);
     }

@@ -23,9 +23,9 @@ export function sanitizeLogOutput(rawMessage: string): string {
   // AWS Access Key ID
   sanitized = sanitized.replace(/\bAKIA[0-9A-Z]{16}\b/g, '[REDACTED_AWS_KEY]');
 
-  // GitHub Tokens (classic and fine-grained)
+  // GitHub Tokens (classic and longer variants)
   sanitized = sanitized.replace(
-    /\b(?:ghp|gho|ghu|ghs|ghr)_[0-9a-zA-Z]{36}\b/g,
+    /\b(?:ghp|gho|ghu|ghs|ghr)_[0-9a-zA-Z]{36,}\b/g,
     '[REDACTED_GITHUB_TOKEN]'
   );
   sanitized = sanitized.replace(
@@ -93,7 +93,7 @@ export function sanitizeLogOutput(rawMessage: string): string {
 /**
  * Recursively sanitizes strings inside an object or array before logging, storing, or exporting.
  */
-export function sanitizeObject<T>(input: T): T {
+export function sanitizeObject<T>(input: T, seen = new WeakSet<object>()): T {
   if (input === null || input === undefined) {
     return input;
   }
@@ -102,14 +102,19 @@ export function sanitizeObject<T>(input: T): T {
     return sanitizeLogOutput(input) as unknown as T;
   }
 
-  if (Array.isArray(input)) {
-    return input.map((item) => sanitizeObject(item)) as unknown as T;
-  }
-
   if (typeof input === 'object') {
+    if (seen.has(input as object)) {
+      return '[Circular]' as unknown as T;
+    }
+    seen.add(input as object);
+
+    if (Array.isArray(input)) {
+      return input.map((item) => sanitizeObject(item, seen)) as unknown as T;
+    }
+
     const copy: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
-      copy[key] = sanitizeObject(value);
+      copy[key] = sanitizeObject(value, seen);
     }
     return copy as T;
   }

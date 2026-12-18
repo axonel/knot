@@ -74,10 +74,15 @@ export function ingestTaskAssignment(
     };
   }
 
-  // 2. Validate session and project exist
+  // 2. Validate session and project exist and match message projectId
   const session = dbService.sessions.get(sessionId);
   if (!session) {
     throw new Error(`Cannot ingest task: Session "${sessionId}" not found.`);
+  }
+  if (session.projectId !== parsedMessage.metadata.projectId) {
+    throw new Error(
+      `Forbidden: Cross-project task assignment rejected. Session "${sessionId}" belongs to project "${session.projectId}", not "${parsedMessage.metadata.projectId}".`
+    );
   }
 
   const project = dbService.projects.get(session.projectId);

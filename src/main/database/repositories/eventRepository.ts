@@ -220,7 +220,7 @@ export class EventRepository {
       provenance,
       title,
       severity,
-      data: data.data || null,
+      data: sanitizedData,
       timestamp: eventTimestamp,
       createdAt: now,
     };
@@ -235,7 +235,7 @@ export class EventRepository {
   public list(options: EventFilterOptions = {}): EventItem[] {
     const limit = options.limit !== undefined ? Math.max(1, options.limit) : 100;
     const offset = options.offset !== undefined ? Math.max(0, options.offset) : 0;
-    const order = options.order === 'DESC' ? 'DESC' : 'ASC';
+    const order = options.tail ? 'DESC' : options.order === 'DESC' ? 'DESC' : 'ASC';
 
     let query = 'SELECT * FROM events WHERE 1=1';
     const params: (string | number)[] = [];
@@ -305,15 +305,18 @@ export class EventRepository {
 
     if (options.searchQuery && options.searchQuery.trim()) {
       const term = `%${options.searchQuery.trim().toLowerCase()}%`;
-      query += ' AND (LOWER(title) LIKE ? OR LOWER(event_type) LIKE ? OR LOWER(COALESCE(data_json, "")) LIKE ?)';
+      query += " AND (LOWER(title) LIKE ? OR LOWER(event_type) LIKE ? OR LOWER(COALESCE(data_json, '')) LIKE ?)";
       params.push(term, term, term);
     }
 
-    // Deterministic ordering using tie-breakers
-    query += ` ORDER BY event_timestamp ${order}, created_at ${order}, id ${order} LIMIT ? OFFSET ?`;
+    // Deterministic ordering using tie-breakers; when tail: true, return the newest window in chronological ASC order
+    const orderedInner = `${query} ORDER BY event_timestamp ${order}, created_at ${order}, id ${order} LIMIT ? OFFSET ?`;
+    const finalQuery = options.tail
+      ? `SELECT * FROM (${orderedInner}) ORDER BY event_timestamp ASC, created_at ASC, id ASC`
+      : orderedInner;
     params.push(limit, offset);
 
-    const stmt = this.db.prepare(query);
+    const stmt = this.db.prepare(finalQuery);
     const rows = (stmt.all(...params) as unknown) as EventRecord[];
     return rows.map((r) => this.mapRow(r));
   }
@@ -364,12 +367,18 @@ export class EventRepository {
       completedAt: taskRow.completed_at,
     };
 
-    // Retrieve all events for this task (including subsequent verification activities)
+    // Retrieve all events for this task via indexed UNION (avoids full 100k+ row table scan)
     const eventQuery = `
-      SELECT * FROM events
-      WHERE task_id = ?
-         OR correlation_id = ?
-         OR (data_json LIKE ? AND (event_type LIKE 'chatgpt_%' OR event_type LIKE '%verification%'))
+      SELECT * FROM (
+        SELECT * FROM events WHERE task_id = ?
+        UNION
+        SELECT * FROM events WHERE correlation_id = ?
+        UNION
+        SELECT * FROM events
+        WHERE task_id IS NULL
+          AND (event_type LIKE 'chatgpt_%' OR event_type LIKE '%verification%')
+          AND data_json LIKE ?
+      )
       ORDER BY event_timestamp ASC, created_at ASC, id ASC
     `;
     const rows = (this.db
@@ -517,6 +526,8 @@ export class EventRepository {
             ? 'failed'
             : task.approvalStatus === 'approved' || !task.approvalStatus
             ? 'completed'
+            : task.status === 'cancelled'
+            ? 'skipped'
             : 'active',
       },
       {
@@ -546,9 +557,7 @@ export class EventRepository {
         status:
           task.status === 'succeeded'
             ? 'completed'
-            : task.status === 'failed'
-            ? 'failed'
-            : task.status === 'cancelled'
+            : task.status === 'failed' || task.status === 'cancelled' || task.status === 'interrupted'
             ? 'failed'
             : 'pending',
       },

@@ -205,6 +205,13 @@ export class TaskRepository {
     return rows.map((r) => this.mapRow(r));
   }
 
+  public listAll(): Task[] {
+    const rows = (this.db
+      .prepare('SELECT * FROM tasks ORDER BY created_at DESC')
+      .all() as unknown) as TaskRecord[];
+    return rows.map((r) => this.mapRow(r));
+  }
+
   public listQueued(sessionId?: string): Task[] {
     const query = `
       SELECT * FROM tasks

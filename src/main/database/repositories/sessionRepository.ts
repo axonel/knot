@@ -88,6 +88,17 @@ export class SessionRepository {
     return rows.map((r) => this.mapRow(r));
   }
 
+  public listAll(includeArchived = false): Session[] {
+    const stmt = this.db.prepare(`
+      SELECT * FROM sessions
+      WHERE (? OR status != 'archived')
+      ORDER BY last_activity_at DESC
+    `);
+
+    const rows = (stmt.all(includeArchived ? 1 : 0) as unknown) as SessionRecord[];
+    return rows.map((r) => this.mapRow(r));
+  }
+
   public updateTitle(id: string, title: string): Session {
     const existing = this.get(id);
     if (!existing) {

@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import type { Message, AppendMessageInput, PaginationOptions, MessageSender } from '../../../shared/types.js';
 import type { MessageRecord } from '../types.js';
+import { withTransaction } from '../connection.js';
 
 export class MessageRepository {
   constructor(private db: DatabaseSync) {}
@@ -66,8 +67,7 @@ export class MessageRepository {
     const messageType = data.messageType || 'text';
     const metadataJson = data.metadata ? JSON.stringify(data.metadata) : null;
 
-    this.db.exec('BEGIN TRANSACTION;');
-    try {
+    return withTransaction(this.db, () => {
       // Calculate next sequential sequence number for this session
       const seqRow = this.db
         .prepare('SELECT COALESCE(MAX(sequence), 0) + 1 AS next_seq FROM messages WHERE session_id = ?')
@@ -98,8 +98,6 @@ export class MessageRepository {
       this.db.prepare('UPDATE sessions SET last_activity_at = ?, updated_at = ? WHERE id = ?').run(now, now, data.sessionId);
       this.db.prepare('UPDATE projects SET updated_at = ? WHERE id = ?').run(now, sessionRow.project_id);
 
-      this.db.exec('COMMIT;');
-
       return {
         id,
         sessionId: data.sessionId,
@@ -112,10 +110,7 @@ export class MessageRepository {
         metadata: data.metadata || null,
         createdAt: now,
       };
-    } catch (err) {
-      this.db.exec('ROLLBACK;');
-      throw err;
-    }
+    });
   }
 
   public get(id: string): Message | null {
@@ -128,10 +123,25 @@ export class MessageRepository {
     const limit = options.limit !== undefined ? Math.max(1, options.limit) : 50;
     const offset = options.offset !== undefined ? Math.max(0, options.offset) : 0;
 
+    if (options.tail) {
+      const stmt = this.db.prepare(`
+        SELECT * FROM (
+          SELECT * FROM messages
+          WHERE session_id = ?
+          ORDER BY sequence DESC
+          LIMIT ? OFFSET ?
+        )
+        ORDER BY sequence ASC
+      `);
+      const rows = (stmt.all(sessionId, limit, offset) as unknown) as MessageRecord[];
+      return rows.map((r) => this.mapRow(r));
+    }
+
+    const sortDir = options.order === 'DESC' ? 'DESC' : 'ASC';
     const stmt = this.db.prepare(`
       SELECT * FROM messages
       WHERE session_id = ?
-      ORDER BY sequence ASC
+      ORDER BY sequence ${sortDir}
       LIMIT ? OFFSET ?
     `);
 

@@ -21,14 +21,24 @@ export class TaskDispatcher extends EventEmitter {
   private antigravityManager: AntigravityManager;
   private gitService?: GitService;
   private dispatchingSessions = new Set<string>();
+  private cancellingTaskReasons = new Map<string, string>();
   private pendingTimeouts = new Set<NodeJS.Timeout>();
   private acceptingTasks = true;
+
+  public markCancelling(taskId: string, reason?: string): void {
+    this.cancellingTaskReasons.set(taskId, reason || 'Cancelled by user');
+  }
+
+  public clearCancelling(taskId: string): void {
+    this.cancellingTaskReasons.delete(taskId);
+  }
 
   public destroy(): void {
     for (const timer of this.pendingTimeouts) {
       clearTimeout(timer);
     }
     this.pendingTimeouts.clear();
+    this.cancellingTaskReasons.clear();
     this.removeAllListeners();
   }
 
@@ -86,13 +96,15 @@ export class TaskDispatcher extends EventEmitter {
       const integrity = verifyTaskContentIntegrity(task);
       if (!integrity.valid) {
         const failureReason = 'Task instructions were modified after approval. Approval revoked for safety.';
+        const revokedStatus = task.status === 'running' ? 'failed' : 'awaiting_approval';
         const revokedTask = this.dbService.tasks.updateExecution(task.id, {
           approvalStatus: 'awaiting_approval',
-          status: 'awaiting_approval',
+          status: revokedStatus,
           approvedContentHash: null,
           approvedBy: null,
           approvedAt: null,
           failureReason,
+          completedAt: task.status === 'running' ? new Date().toISOString() : undefined,
         });
         this.dbService.events.append({
           sessionId: task.sessionId,
@@ -411,7 +423,9 @@ export class TaskDispatcher extends EventEmitter {
 
       // If task was cancelled while running or error is cancellation/abort, preserve cancelled status
       const currentTask = this.dbService.tasks.get(task.id);
+      const cancelReason = this.cancellingTaskReasons.get(task.id);
       if (
+        cancelReason !== undefined ||
         currentTask?.status === 'cancelled' ||
         errorMsg.toLowerCase().includes('turn aborted') ||
         errorMsg.toLowerCase().includes('cancelled')
@@ -419,7 +433,7 @@ export class TaskDispatcher extends EventEmitter {
         if (currentTask?.status !== 'cancelled') {
           const cancelledTask = this.dbService.tasks.updateExecution(task.id, {
             status: 'cancelled',
-            failureReason: currentTask?.failureReason || errorMsg,
+            failureReason: cancelReason || currentTask?.failureReason || errorMsg,
             completedAt,
             gitBoundary,
           });

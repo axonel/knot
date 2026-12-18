@@ -1,5 +1,7 @@
 import { spawn, ChildProcess } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
+import path from 'node:path';
 import { LogEntry, LogLevel, ProcessState, ProcessStatusInfo, RemoteConnectionState } from '../shared/types.js';
 import { sanitizeLogOutput } from './logSanitizer.js';
 
@@ -179,6 +181,7 @@ export class DesktopCommanderManager extends EventEmitter {
           this.transitionToRunning();
         }
       }, this.startupGracePeriodMs);
+      this.startupTimer.unref?.();
 
       return { success: true };
     } catch (err: unknown) {
@@ -225,13 +228,10 @@ export class DesktopCommanderManager extends EventEmitter {
       this.shutdownTimer = setTimeout(() => {
         if (this.childProcess !== null) {
           this.addLog('system', `Graceful shutdown timed out (${this.gracefulShutdownTimeoutMs}ms). Forcing termination with SIGKILL...`);
-          try {
-            proc.kill('SIGKILL');
-          } catch (e: unknown) {
-            this.addLog('stderr', `Failed to force kill process: ${e instanceof Error ? e.message : String(e)}`);
-          }
+          this.signalOwnedSubtree(proc, 'SIGKILL');
         }
       }, this.gracefulShutdownTimeoutMs);
+      this.shutdownTimer.unref?.();
 
       // Once the process exits, handleProcessExit will clear childProcess and set state to Stopped
       const onExit = () => {
@@ -242,20 +242,16 @@ export class DesktopCommanderManager extends EventEmitter {
 
       // Send graceful SIGINT
       try {
-        const sent = proc.kill('SIGINT');
+        const sent = this.signalOwnedSubtree(proc, 'SIGINT');
         if (!sent) {
           // Fallback to SIGTERM
-          proc.kill('SIGTERM');
+          this.signalOwnedSubtree(proc, 'SIGTERM');
         }
       } catch (err: unknown) {
         const errorMsg = err instanceof Error ? err.message : String(err);
         this.addLog('stderr', `Error sending termination signal: ${errorMsg}`);
         // If sending signal failed, try SIGKILL immediately
-        try {
-          proc.kill('SIGKILL');
-        } catch {
-          // ignore
-        }
+        this.signalOwnedSubtree(proc, 'SIGKILL');
       }
     });
   }
@@ -304,21 +300,29 @@ export class DesktopCommanderManager extends EventEmitter {
 
   private inspectOutputForConnectionSignals(text: string): void {
     const lower = text.toLowerCase();
+    const hasNegativeConnection =
+      /\b(?:disconnected|unconnected|not\s+connected|failed\s+to\s+connect|connection\s+(?:lost|closed|refused|failed))\b/.test(lower);
+
     if (
-      lower.includes('connected') ||
-      lower.includes('device registered') ||
-      lower.includes('session active') ||
-      lower.includes('listening on') ||
-      lower.includes('mcp server initialized') ||
-      lower.includes('remote device active') ||
-      lower.includes('status: online') ||
-      lower.includes('device status set to online')
+      !hasNegativeConnection &&
+      (/\bconnected\b/.test(lower) ||
+        lower.includes('device registered') ||
+        lower.includes('session active') ||
+        lower.includes('listening on') ||
+        lower.includes('mcp server initialized') ||
+        lower.includes('remote device active') ||
+        lower.includes('status: online') ||
+        lower.includes('device status set to online'))
     ) {
       if (!this.connectionVerified || this.connectionState !== 'connected') {
         this.connectionVerified = true;
         this.connectionState = 'connected';
         this.emit('statusChange', this.getStatus());
       }
+    } else if (hasNegativeConnection && this.connectionState === 'connected') {
+      this.connectionVerified = false;
+      this.connectionState = 'disconnected';
+      this.emit('statusChange', this.getStatus());
     } else if (
       lower.includes('pair') ||
       lower.includes('sign in') ||
@@ -333,6 +337,61 @@ export class DesktopCommanderManager extends EventEmitter {
         this.emit('statusChange', this.getStatus());
       }
     }
+  }
+
+  /**
+   * Signals only descendants of the owned child PID before signaling the child itself
+   * so wrapper launchers (like npx) do not leave orphaned worker processes behind.
+   */
+  private signalOwnedSubtree(proc: ChildProcess, signal: NodeJS.Signals): boolean {
+    const rootPid = proc.pid;
+    if (process.platform === 'linux' && typeof rootPid === 'number' && rootPid > 1) {
+      const descendants = this.collectChildPids(rootPid);
+      for (let i = descendants.length - 1; i >= 0; i--) {
+        try {
+          process.kill(descendants[i], signal);
+        } catch {
+          // Descendant may have already exited
+        }
+      }
+    }
+    try {
+      return proc.kill(signal);
+    } catch {
+      return false;
+    }
+  }
+
+  private collectChildPids(rootPid: number): number[] {
+    const visited = new Set<number>([rootPid]);
+    const descendants: number[] = [];
+    const queue: number[] = [rootPid];
+
+    // Walk /proc/<pid>/task/*/children without spawning external shell commands
+    try {
+      while (queue.length > 0) {
+        const pid = queue.shift()!;
+        const taskDir = `/proc/${pid}/task`;
+        if (!fs.existsSync(taskDir)) continue;
+        for (const tid of fs.readdirSync(taskDir)) {
+          const childrenFile = path.join(taskDir, tid, 'children');
+          if (!fs.existsSync(childrenFile)) continue;
+          const raw = fs.readFileSync(childrenFile, 'utf-8').trim();
+          if (!raw) continue;
+          for (const token of raw.split(/\s+/)) {
+            const childPid = Number.parseInt(token, 10);
+            if (Number.isInteger(childPid) && childPid > 1 && !visited.has(childPid)) {
+              visited.add(childPid);
+              descendants.push(childPid);
+              queue.push(childPid);
+            }
+          }
+        }
+      }
+    } catch {
+      // Ignore /proc race conditions on exiting children
+    }
+    return descendants;
   }
 
   private cleanUpChildReference(): void {
@@ -360,10 +419,11 @@ export class DesktopCommanderManager extends EventEmitter {
     const targetPid = this.pid;
     this.addLog('system', `Application shutting down. Terminating managed process PID ${targetPid}...`);
 
+    let timeoutHandle: NodeJS.Timeout | null = null;
     try {
       const stopPromise = this.stop();
       const timeoutPromise = new Promise<{ success: boolean; message: string }>((resolve) => {
-        setTimeout(() => {
+        timeoutHandle = setTimeout(() => {
           if (this.childProcess) {
             try {
               this.childProcess.kill('SIGKILL');
@@ -373,12 +433,16 @@ export class DesktopCommanderManager extends EventEmitter {
           }
           resolve({ success: false, message: 'Shutdown timed out, forced SIGKILL' });
         }, timeoutMs);
+        timeoutHandle.unref?.();
       });
 
       await Promise.race([stopPromise, timeoutPromise]);
     } catch (err) {
       this.addLog('stderr', `Error during process cleanup: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
+      if (timeoutHandle) {
+        clearTimeout(timeoutHandle);
+      }
       this.cleanUpChildReference();
       this.state = 'Stopped';
     }

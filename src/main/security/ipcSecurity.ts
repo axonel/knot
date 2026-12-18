@@ -1,4 +1,6 @@
+import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { DatabaseService } from '../database/index.js';
 
 /**
@@ -12,17 +14,50 @@ export interface MinimalIpcEvent {
   } | null;
 }
 
+export interface IpcSenderValidationOptions {
+  devServerUrl?: string;
+  rendererDir?: string;
+}
+
+function canonicalizePathWithExistingAncestor(targetPath: string): string {
+  const resolved = path.resolve(targetPath);
+  const missingSegments: string[] = [];
+  let cursor = resolved;
+
+  while (true) {
+    try {
+      const real = fs.realpathSync(cursor);
+      return missingSegments.length > 0
+        ? path.join(real, ...missingSegments.reverse())
+        : real;
+    } catch {
+      const parent = path.dirname(cursor);
+      if (parent === cursor) {
+        return resolved;
+      }
+      missingSegments.push(path.basename(cursor));
+      cursor = parent;
+    }
+  }
+}
+
+function isWithinDirectory(candidatePath: string, rootDir: string): boolean {
+  const rel = path.relative(rootDir, candidatePath);
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+}
+
 /**
  * Validates that an IPC call originated from the trusted main window and trusted frame/origin.
  * Throws an Error if unauthorized.
  */
 export function validateIpcSender(
   event: MinimalIpcEvent,
-  trustedMainFrame?: unknown | null
+  trustedMainFrame?: unknown | null,
+  options?: IpcSenderValidationOptions
 ): void {
-  // If trusted main frame is specified, enforce strict reference equality
+  // If trusted main frame is specified, strictly require a matching non-null senderFrame
   if (trustedMainFrame !== undefined && trustedMainFrame !== null) {
-    if (event.senderFrame && event.senderFrame !== trustedMainFrame) {
+    if (!event.senderFrame || event.senderFrame !== trustedMainFrame) {
       throw new Error('Forbidden: Unauthorized IPC sender frame.');
     }
   }
@@ -31,14 +66,48 @@ export function validateIpcSender(
   if (event.senderFrame?.url) {
     try {
       const parsed = new URL(event.senderFrame.url);
-      const isLocalHost = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
-      const isAllowedScheme =
-        parsed.protocol === 'file:' ||
-        ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && isLocalHost);
 
-      if (!isAllowedScheme) {
-        throw new Error(`Forbidden: Unauthorized IPC sender origin "${parsed.origin}".`);
+      if (parsed.protocol === 'file:') {
+        if (options?.rendererDir) {
+          const targetFile = canonicalizePathWithExistingAncestor(fileURLToPath(parsed));
+          const canonicalRenderer = canonicalizePathWithExistingAncestor(options.rendererDir);
+          if (!isWithinDirectory(targetFile, canonicalRenderer)) {
+            throw new Error(`Forbidden: Unauthorized IPC sender file path "${targetFile}".`);
+          }
+        }
+        return;
       }
+
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        if (options?.devServerUrl) {
+          const devParsed = new URL(options.devServerUrl);
+          const sameProtocolAndPort =
+            parsed.protocol === devParsed.protocol &&
+            parsed.port === devParsed.port;
+          const isDevLocalAlias =
+            sameProtocolAndPort &&
+            (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') &&
+            (devParsed.hostname === 'localhost' || devParsed.hostname === '127.0.0.1');
+
+          if (parsed.origin !== devParsed.origin && !isDevLocalAlias) {
+            throw new Error(`Forbidden: Unauthorized IPC sender origin "${parsed.origin}".`);
+          }
+          return;
+        }
+
+        // In production (when rendererDir is configured without devServerUrl), reject all http/https senders
+        if (options?.rendererDir) {
+          throw new Error(`Forbidden: Unauthorized IPC sender origin "${parsed.origin}".`);
+        }
+
+        const isLocalHost = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+        if (!isLocalHost) {
+          throw new Error(`Forbidden: Unauthorized IPC sender origin "${parsed.origin}".`);
+        }
+        return;
+      }
+
+      throw new Error(`Forbidden: Unauthorized IPC sender origin "${parsed.origin}".`);
     } catch (err: unknown) {
       if (err instanceof Error && err.message.startsWith('Forbidden:')) {
         throw err;
@@ -50,21 +119,21 @@ export function validateIpcSender(
 
 /**
  * Validates whether a requested directory path is permitted for opening via the system file manager.
- * Strictly confines opened paths to either the Knot bridge root or a registered project repository directory.
+ * Strictly confines opened paths to either the Knot bridge root or a registered project repository directory,
+ * resolving symlinks to prevent directory escape.
  */
 export function isPathAllowedForOpen(
   dirPath: string,
   bridgeRoot?: string | null,
   repoPaths: (string | null | undefined)[] = []
 ): boolean {
-  if (!dirPath || typeof dirPath !== 'string') return false;
-  const resolvedTarget = path.resolve(dirPath);
+  if (!dirPath || typeof dirPath !== 'string' || dirPath.includes('\0')) return false;
+  const canonicalTarget = canonicalizePathWithExistingAncestor(dirPath);
 
   // 1. Allow within bridge root
   if (bridgeRoot) {
-    const resolvedBridge = path.resolve(bridgeRoot);
-    const rel = path.relative(resolvedBridge, resolvedTarget);
-    if (!rel.startsWith('..') && !path.isAbsolute(rel)) {
+    const canonicalBridge = canonicalizePathWithExistingAncestor(bridgeRoot);
+    if (isWithinDirectory(canonicalTarget, canonicalBridge)) {
       return true;
     }
   }
@@ -72,9 +141,8 @@ export function isPathAllowedForOpen(
   // 2. Allow within registered project repositories
   for (const repoPath of repoPaths) {
     if (repoPath) {
-      const resolvedRepo = path.resolve(repoPath);
-      const rel = path.relative(resolvedRepo, resolvedTarget);
-      if (!rel.startsWith('..') && !path.isAbsolute(rel)) {
+      const canonicalRepo = canonicalizePathWithExistingAncestor(repoPath);
+      if (isWithinDirectory(canonicalTarget, canonicalRepo)) {
         return true;
       }
     }

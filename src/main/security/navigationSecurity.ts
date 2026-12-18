@@ -1,3 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 /**
  * Navigation & External URL Security Guards
  * Prevents arbitrary navigation within the Electron window and restricts
@@ -11,6 +15,16 @@ export interface UrlValidationResult {
 }
 
 const ALLOWED_EXTERNAL_SCHEMES = new Set(['http:', 'https:']);
+
+function isWithinDir(targetPath: string, rootDir: string): boolean {
+  const rel = path.relative(rootDir, targetPath);
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+}
+
+function resolveRealOrAbs(p: string): string {
+  const abs = path.resolve(p);
+  return fs.existsSync(abs) ? fs.realpathSync(abs) : abs;
+}
 
 /**
  * Validates whether an external link requested by the renderer is safe to open
@@ -39,12 +53,14 @@ export function validateExternalUrl(rawUrl: string): UrlValidationResult {
 
 /**
  * Validates internal navigation attempts inside the Electron BrowserWindow (will-navigate).
- * Allows only the trusted Vite development server (localhost/127.0.0.1) or local file:// bundle.
+ * Allows only the exact trusted Vite development server origin (including localhost/127.0.0.1
+ * alias on the same port and protocol) or local file:// bundle inside allowedFileRoot.
  * Blocks all external navigation attempts.
  */
 export function validateNavigationUrl(
   navigationUrl: string,
-  devServerUrl?: string
+  devServerUrl?: string,
+  allowedFileRoot?: string
 ): UrlValidationResult {
   if (!navigationUrl || typeof navigationUrl !== 'string') {
     return { allowed: false, reason: 'Navigation URL must be a non-empty string' };
@@ -53,20 +69,37 @@ export function validateNavigationUrl(
   try {
     const parsed = new URL(navigationUrl);
 
-    // 1. In development, allow dev server URL (localhost or 127.0.0.1)
+    // 1. In development, allow exact dev server origin (matching protocol + port)
     if (devServerUrl) {
       const devParsed = new URL(devServerUrl);
+      const sameProtocolAndPort =
+        parsed.protocol === devParsed.protocol &&
+        parsed.port === devParsed.port;
+      const isLocalAlias =
+        sameProtocolAndPort &&
+        (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') &&
+        (devParsed.hostname === 'localhost' || devParsed.hostname === '127.0.0.1');
+
       if (
-        (parsed.origin === devParsed.origin ||
-          (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')) &&
-        (parsed.protocol === 'http:' || parsed.protocol === 'https:')
+        (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+        (parsed.origin === devParsed.origin || isLocalAlias)
       ) {
         return { allowed: true, sanitizedUrl: parsed.href };
       }
     }
 
-    // 2. In production or local file loads, allow file: protocol
+    // 2. In production or local file loads, restrict file: URLs to allowedFileRoot when specified
     if (parsed.protocol === 'file:') {
+      if (allowedFileRoot) {
+        const targetPath = resolveRealOrAbs(fileURLToPath(parsed));
+        const rootPath = resolveRealOrAbs(allowedFileRoot);
+        if (!isWithinDir(targetPath, rootPath)) {
+          return {
+            allowed: false,
+            reason: `File navigation blocked outside application renderer directory: "${targetPath}"`,
+          };
+        }
+      }
       return { allowed: true, sanitizedUrl: parsed.href };
     }
 

@@ -104,6 +104,9 @@ export interface AppendMessageInput {
 export interface PaginationOptions {
   limit?: number;
   offset?: number;
+  order?: 'ASC' | 'DESC';
+  /** Return the latest window of records ordered chronologically (ascending). */
+  tail?: boolean;
 }
 
 export type TaskStatus =
@@ -319,6 +322,57 @@ export interface TaskExecutionTrace {
 // Preload Window API Bridge Definition
 // ==========================================
 
+export interface DirectoryValidationResult {
+  valid: boolean;
+  exists: boolean;
+  isDirectory: boolean;
+  readable: boolean;
+  isGitRepo: boolean;
+  branch?: string | null;
+  remoteUrl?: string | null;
+  error?: string | null;
+  warning?: string | null;
+}
+
+export interface AppInfo {
+  name: string;
+  version: string;
+  electronVersion: string;
+  chromeVersion: string;
+  nodeVersion: string;
+  sqliteVersion: string | null;
+  platform: string;
+  arch: string;
+  repositoryUrl: string;
+  license: string;
+  dbPath: string | null;
+  bridgeRoot: string | null;
+}
+
+export interface EnvironmentCheckItem {
+  id: 'os' | 'filesystem' | 'git' | 'npx' | 'desktop_commander' | 'antigravity';
+  label: string;
+  required: boolean;
+  status: 'ready' | 'warning' | 'missing' | 'error';
+  detail: string;
+  hint?: string | null;
+}
+
+export interface EnvironmentCheckResult {
+  checkedAt: string;
+  platform: string;
+  arch: string;
+  items: EnvironmentCheckItem[];
+}
+
+export interface AppApi {
+  getInfo: () => Promise<AppInfo>;
+}
+
+export interface EnvironmentApi {
+  check: () => Promise<EnvironmentCheckResult>;
+}
+
 export interface ProjectsApi {
   list: (includeArchived?: boolean) => Promise<Project[]>;
   get: (id: string) => Promise<Project | null>;
@@ -328,6 +382,7 @@ export interface ProjectsApi {
   archive: (id: string) => Promise<Project>;
   unarchive: (id: string) => Promise<Project>;
   selectDirectory: () => Promise<string | null>;
+  validateDirectory?: (dirPath: string) => Promise<DirectoryValidationResult>;
 }
 
 export interface SessionsApi {
@@ -481,6 +536,8 @@ export type BridgeEventType =
   | 'workspace-index-updated'
   | 'context-manifest-updated'
   | 'context-updated'
+  | 'context-created'
+  | 'context-conflict'
   | 'error';
 
 export interface BridgeEvent {
@@ -536,6 +593,10 @@ export interface KnotApi {
 
   // Security Boundaries & Threat Hardening API
   security: SecurityApi;
+
+  // Application Info & Environment Diagnostics (Phase 6+)
+  app?: AppApi;
+  environment?: EnvironmentApi;
 }
 
 export interface OrchestrationEvent {

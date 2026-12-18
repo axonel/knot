@@ -34,6 +34,7 @@ export class CliDetector {
       const versionOutput = execFileSync(candidatePath, ['--version'], {
         encoding: 'utf-8',
         timeout: 5000,
+        stdio: ['ignore', 'pipe', 'pipe'],
         env,
       }).trim();
 
@@ -45,15 +46,16 @@ export class CliDetector {
         helpOutput = execFileSync(candidatePath, ['--help'], {
           encoding: 'utf-8',
           timeout: 5000,
+          stdio: ['ignore', 'pipe', 'pipe'],
           env,
         });
       } catch {
         // If help fails, assume standard flags
       }
 
-      const supportsStreaming = helpOutput.includes('stream-json') || true;
+      const supportsStreaming = helpOutput.includes('stream-json');
       const supportsResumption =
-        helpOutput.includes('--conversation') || helpOutput.includes('--resume') || true;
+        helpOutput.includes('--conversation') || helpOutput.includes('--resume');
 
       const supportedModes: AntigravityExecutionMode[] = ['default', 'accept-edits', 'auto', 'plan'];
 

@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
+import fs from 'node:fs';
 import os from 'node:os';
 import { StreamParser } from './streamParser.js';
 import { EventMapper, type MappedInitEvent, type MappedResultEvent, type MappedStepUpdateEvent } from './eventMapper.js';
@@ -40,12 +41,18 @@ export class AntigravityProcess extends EventEmitter {
   private pendingTurnReject: ((err: Error) => void) | null = null;
   private turnTimeoutTimer: NodeJS.Timeout | null = null;
   private turnEscalationTimer: NodeJS.Timeout | null = null;
+  private turnSeq = 0;
+  private timedOutTurnSeq: number | null = null;
 
   constructor(public readonly config: AntigravityProcessConfig) {
     super();
     this.streamParser = new StreamParser();
     this._cliConversationId = config.resumeConversationId || null;
     this.setupParserListeners();
+  }
+
+  private isChildAlive(child: ChildProcess | null = this.child): boolean {
+    return Boolean(child && child.exitCode === null && child.signalCode === null);
   }
 
   private clearTurnTimers(): void {
@@ -96,21 +103,36 @@ export class AntigravityProcess extends EventEmitter {
       this.setState('starting');
       this._lastStartedAt = new Date().toISOString();
 
+      const ALLOWED_MODES = new Set<AntigravityExecutionMode>(['default', 'accept-edits', 'auto', 'plan']);
       const args = ['--input-format', 'stream-json', '--output-format', 'stream-json'];
 
+      const rejectFlagValue = (label: string, value: string): void => {
+        if (value.startsWith('-') || value.includes('\0')) {
+          throw new Error(`Security policy violation: invalid ${label} argument.`);
+        }
+      };
+
       if (this._cliConversationId) {
+        rejectFlagValue('conversation ID', this._cliConversationId);
         args.push('--conversation', this._cliConversationId);
       }
 
       if (this.config.mode && this.config.mode !== 'default') {
+        if (!ALLOWED_MODES.has(this.config.mode)) {
+          const err = new Error(`Security policy violation: unsupported execution mode "${this.config.mode}".`);
+          this.setState('error');
+          return reject(err);
+        }
         args.push('--mode', this.config.mode);
       }
 
       if (this.config.model) {
+        rejectFlagValue('model', this.config.model);
         args.push('--model', this.config.model);
       }
 
       if (this.config.effort) {
+        rejectFlagValue('effort', this.config.effort);
         args.push('--effort', this.config.effort);
       }
 
@@ -125,8 +147,10 @@ export class AntigravityProcess extends EventEmitter {
       }
 
       // Validate working directory is not filesystem root or entire home directory
-      const resolvedCwd = path.resolve(this.config.workingDirectory);
-      const homeDir = os.homedir();
+      const rawResolvedCwd = path.resolve(this.config.workingDirectory);
+      const resolvedCwd = fs.existsSync(rawResolvedCwd) ? fs.realpathSync(rawResolvedCwd) : rawResolvedCwd;
+      const rawHomeDir = path.resolve(os.homedir());
+      const homeDir = fs.existsSync(rawHomeDir) ? fs.realpathSync(rawHomeDir) : rawHomeDir;
       if (resolvedCwd === '/' || resolvedCwd === homeDir) {
         const err = new Error(
           `Security policy violation: working directory cannot be filesystem root or entire home directory ("${resolvedCwd}").`
@@ -147,10 +171,19 @@ export class AntigravityProcess extends EventEmitter {
         this._pid = child.pid ?? null;
 
         let hasResolved = false;
+        let startupFallbackTimer: NodeJS.Timeout | null = null;
+
+        const clearStartupTimer = () => {
+          if (startupFallbackTimer) {
+            clearTimeout(startupFallbackTimer);
+            startupFallbackTimer = null;
+          }
+        };
 
         const onStartSuccess = () => {
           if (!hasResolved) {
             hasResolved = true;
+            clearStartupTimer();
             this.setState('ready');
             resolve();
           }
@@ -159,6 +192,7 @@ export class AntigravityProcess extends EventEmitter {
         const onStartFailure = (err: Error) => {
           if (!hasResolved) {
             hasResolved = true;
+            clearStartupTimer();
             this.setState('error');
             reject(err);
           }
@@ -201,11 +235,12 @@ export class AntigravityProcess extends EventEmitter {
         });
 
         // Fallback: If no stdout in 1500ms, assume ready if child still alive
-        setTimeout(() => {
-          if (this.child && !this.child.killed && this._state === 'starting') {
+        startupFallbackTimer = setTimeout(() => {
+          if (this.isChildAlive(this.child) && this._state === 'starting') {
             onStartSuccess();
           }
         }, 1500);
+        startupFallbackTimer.unref?.();
       } catch (err) {
         this.setState('error');
         reject(err instanceof Error ? err : new Error(String(err)));
@@ -214,7 +249,7 @@ export class AntigravityProcess extends EventEmitter {
   }
 
   public async sendMessage(prompt: string, options?: { timeoutMs?: number }): Promise<MappedResultEvent> {
-    if (!this.child || this.child.killed || this._state === 'stopped') {
+    if (!this.isChildAlive(this.child) || this._state === 'stopped') {
       await this.start();
     }
 
@@ -227,19 +262,24 @@ export class AntigravityProcess extends EventEmitter {
     }
 
     this._currentTurnPending = true;
+    const currentSeq = ++this.turnSeq;
+    this.timedOutTurnSeq = null;
     this.setState('thinking');
 
     const timeoutMs = options?.timeoutMs;
     if (timeoutMs && timeoutMs > 0) {
       this.turnTimeoutTimer = setTimeout(() => {
         this.turnTimeoutTimer = null;
+        this.timedOutTurnSeq = currentSeq;
         this.interrupt();
+        // Keep escalation alive even after clearing _currentTurnPending so hung child processes terminate
         this.turnEscalationTimer = setTimeout(() => {
           this.turnEscalationTimer = null;
-          if (this._currentTurnPending) {
+          if (this.turnSeq === currentSeq && this.isChildAlive(this.child) && this._state !== 'stopped') {
             this.stop().catch(() => {});
           }
         }, 2000);
+        this.turnEscalationTimer.unref?.();
 
         if (this.pendingTurnReject) {
           const reject = this.pendingTurnReject;
@@ -250,6 +290,7 @@ export class AntigravityProcess extends EventEmitter {
           reject(new Error(`Task execution timed out after ${timeoutMs}ms`));
         }
       }, timeoutMs);
+      this.turnTimeoutTimer.unref?.();
     }
 
     const ndjsonMessage = JSON.stringify({
@@ -288,9 +329,9 @@ export class AntigravityProcess extends EventEmitter {
   }
 
   public interrupt(): void {
-    if (this.child && !this.child.killed) {
+    if (this.isChildAlive(this.child)) {
       try {
-        this.child.kill('SIGINT');
+        this.child!.kill('SIGINT');
       } catch {
         // Ignore kill errors
       }
@@ -299,23 +340,30 @@ export class AntigravityProcess extends EventEmitter {
 
   public async stop(): Promise<void> {
     this.clearTurnTimers();
-    if (!this.child || this.child.killed || this._state === 'stopped') {
+    const abortPendingTurn = () => {
+      if (this.pendingTurnReject) {
+        const reject = this.pendingTurnReject;
+        this.pendingTurnResolve = null;
+        this.pendingTurnReject = null;
+        this._currentTurnPending = false;
+        reject(new Error('Turn aborted: process stopping'));
+      } else {
+        this._currentTurnPending = false;
+      }
+    };
+
+    if (!this.isChildAlive(this.child) || this._state === 'stopped') {
+      abortPendingTurn();
       this.setState('stopped');
       return;
     }
 
     this.setState('stopping');
 
-    if (this.pendingTurnReject) {
-      this.pendingTurnReject(new Error('Turn aborted: process stopping'));
-      this.pendingTurnResolve = null;
-      this.pendingTurnReject = null;
-    }
-    this._currentTurnPending = false;
-
     return new Promise<void>((resolve) => {
       const child = this.child;
       if (!child) {
+        abortPendingTurn();
         this.setState('stopped');
         resolve();
         return;
@@ -325,12 +373,19 @@ export class AntigravityProcess extends EventEmitter {
       const finish = () => {
         if (!resolved) {
           resolved = true;
+          // Reject pending turn in the same tick as stop() resolves so callers awaiting stop() first see no unhandled rejection window
+          abortPendingTurn();
           this.setState('stopped');
           this.child = null;
           this._pid = null;
           resolve();
         }
       };
+
+      if (child.exitCode !== null || child.signalCode !== null) {
+        finish();
+        return;
+      }
 
       // Try closing stdin first
       try {
@@ -341,17 +396,18 @@ export class AntigravityProcess extends EventEmitter {
 
       const termTimeout = setTimeout(() => {
         try {
-          if (!child.killed) {
+          if (this.isChildAlive(child)) {
             child.kill('SIGTERM');
           }
         } catch {
           // ignore
         }
       }, 500);
+      termTimeout.unref?.();
 
       const killTimeout = setTimeout(() => {
         try {
-          if (!child.killed) {
+          if (this.isChildAlive(child)) {
             child.kill('SIGKILL');
           }
         } catch {
@@ -359,6 +415,7 @@ export class AntigravityProcess extends EventEmitter {
         }
         finish();
       }, 2000);
+      killTimeout.unref?.();
 
       child.once('exit', () => {
         clearTimeout(termTimeout);
@@ -400,6 +457,10 @@ export class AntigravityProcess extends EventEmitter {
         }
       } else if (mapped.type === 'result') {
         const resultEvent = mapped as MappedResultEvent;
+        // Ignore late result frames flushed by a dying child after timeout or shutdown
+        if (!this._currentTurnPending && (this.timedOutTurnSeq === this.turnSeq || this._state === 'stopping' || this._state === 'stopped')) {
+          return;
+        }
         this.clearTurnTimers();
         if (resultEvent.conversationId) {
           this._cliConversationId = resultEvent.conversationId;
@@ -445,11 +506,13 @@ export class AntigravityProcess extends EventEmitter {
     if (this.pendingTurnReject) {
       const exitReason = error
         ? error.message
-        : signal
-          ? `Process terminated by signal ${signal} without emitting a final result`
-          : code !== 0
-            ? `Process exited with code ${code} without emitting a final result`
-            : `Process exited prematurely with code 0 without emitting a final result`;
+        : this._state === 'stopping'
+          ? 'Turn aborted: process stopping'
+          : signal
+            ? `Process terminated by signal ${signal} without emitting a final result`
+            : code !== 0
+              ? `Process exited with code ${code} without emitting a final result`
+              : `Process exited prematurely with code 0 without emitting a final result`;
       this.pendingTurnReject(error || new Error(exitReason));
       this.pendingTurnResolve = null;
       this.pendingTurnReject = null;

@@ -18,6 +18,7 @@ import type {
 export interface AntigravityManagerOptions {
   dbService: DatabaseService;
   bridgeService: BridgeService;
+  customCliPath?: string;
 }
 
 export class AntigravityManager extends EventEmitter {
@@ -25,19 +26,36 @@ export class AntigravityManager extends EventEmitter {
   private activeTaskBySession = new Map<string, string>();
   private dbService: DatabaseService;
   private bridgeService: BridgeService;
+  private customCliPath?: string;
+  private cachedCustomCapabilities: AntigravityCapabilities | null = null;
 
   constructor(options: AntigravityManagerOptions) {
     super();
     this.dbService = options.dbService;
     this.bridgeService = options.bridgeService;
+    this.customCliPath = options.customCliPath;
+  }
+
+  private getEffectiveCapabilities(): AntigravityCapabilities {
+    if (this.customCliPath) {
+      if (!this.cachedCustomCapabilities) {
+        this.cachedCustomCapabilities = cliDetector.detect({ customPath: this.customCliPath });
+      }
+      return this.cachedCustomCapabilities;
+    }
+    return cliDetector.getLastCapabilities() || cliDetector.detect();
   }
 
   public async detect(customPath?: string): Promise<AntigravityCapabilities> {
-    return cliDetector.detect({ customPath });
+    const caps = cliDetector.detect({ customPath: customPath ?? this.customCliPath });
+    if (this.customCliPath && (!customPath || customPath === this.customCliPath)) {
+      this.cachedCustomCapabilities = caps;
+    }
+    return caps;
   }
 
   public async getStatus(sessionId: string): Promise<AntigravityStatus> {
-    const capabilities = cliDetector.getLastCapabilities() || cliDetector.detect();
+    const capabilities = this.getEffectiveCapabilities();
     const existing = this.activeProcesses.get(sessionId);
     const persisted = this.dbService.agentSessions.getBySession(sessionId, 'antigravity');
 
@@ -77,8 +95,11 @@ export class AntigravityManager extends EventEmitter {
   }
 
   public async start(sessionId: string, options: StartAgentOptions = {}): Promise<void> {
-    const capabilities = cliDetector.getLastCapabilities() || cliDetector.detect();
-    if (!options.executablePath && (!capabilities.installed || !capabilities.executablePath)) {
+    // Only invoke CliDetector when caller didn't explicitly supply executablePath
+    const explicitPath = options.executablePath;
+    const capabilities = explicitPath ? null : this.getEffectiveCapabilities();
+    const executablePath = explicitPath || this.customCliPath || capabilities?.executablePath || null;
+    if (!executablePath) {
       throw new Error('Antigravity CLI is not installed or executable path not resolved.');
     }
 
@@ -110,7 +131,7 @@ export class AntigravityManager extends EventEmitter {
     const processInstance = new AntigravityProcess({
       sessionId,
       workingDirectory,
-      executablePath: (options.executablePath || capabilities.executablePath)!,
+      executablePath,
       mode: options.mode || (persistedSession?.executionMode as AntigravityExecutionMode) || 'default',
       model: options.model || persistedSession?.model || undefined,
       effort: options.effort || persistedSession?.effort || undefined,
@@ -146,7 +167,13 @@ export class AntigravityManager extends EventEmitter {
       },
     });
 
-    await processInstance.start();
+    try {
+      await processInstance.start();
+    } catch (err) {
+      this.activeProcesses.delete(sessionId);
+      this.dbService.agentSessions.updateStatusBySession(sessionId, 'antigravity', 'error');
+      throw err;
+    }
 
     this.dbService.agentSessions.updateStatusBySession(sessionId, 'antigravity', 'ready');
   }
@@ -526,7 +553,7 @@ export class AntigravityManager extends EventEmitter {
   }
 
   public async getHistory(sessionId: string): Promise<Message[]> {
-    return this.dbService.messages.listBySession(sessionId, { limit: 100 });
+    return this.dbService.messages.listBySession(sessionId, { limit: 100, tail: true });
   }
 
   public async cleanup(timeoutMs = 3000): Promise<void> {
@@ -542,8 +569,9 @@ export class AntigravityManager extends EventEmitter {
     }
 
     const allStopped = Promise.all(stopPromises);
+    let timeoutHandle: NodeJS.Timeout | null = null;
     const timeout = new Promise<void>((resolve) => {
-      setTimeout(() => {
+      timeoutHandle = setTimeout(() => {
         for (const proc of this.activeProcesses.values()) {
           try {
             proc.interrupt();
@@ -553,9 +581,16 @@ export class AntigravityManager extends EventEmitter {
         }
         resolve();
       }, timeoutMs);
+      timeoutHandle.unref?.();
     });
 
-    await Promise.race([allStopped, timeout]);
+    try {
+      await Promise.race([allStopped, timeout]);
+    } finally {
+      if (timeoutHandle) {
+        clearTimeout(timeoutHandle);
+      }
+    }
     this.activeProcesses.clear();
     this.activeTaskBySession.clear();
   }

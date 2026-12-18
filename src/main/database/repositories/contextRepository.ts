@@ -89,9 +89,16 @@ export class ContextRepository {
     }
 
     if (input.sessionId) {
-      const session = this.db.prepare('SELECT id FROM sessions WHERE id = ?').get(input.sessionId);
+      const session = this.db
+        .prepare('SELECT id, project_id FROM sessions WHERE id = ?')
+        .get(input.sessionId) as { id: string; project_id: string } | undefined;
       if (!session) {
         throw new Error(`Session not found with id: ${input.sessionId}`);
+      }
+      if (session.project_id !== input.projectId) {
+        throw new Error(
+          `Session "${input.sessionId}" does not belong to project "${input.projectId}".`
+        );
       }
     }
 
@@ -220,6 +227,9 @@ export class ContextRepository {
 
     const incomingContent = input.contentMarkdown !== undefined ? input.contentMarkdown : existing.contentMarkdown;
     const incomingCategory = input.category !== undefined ? input.category.trim() : existing.category;
+    if (!incomingCategory) {
+      throw new Error('Context category cannot be empty.');
+    }
     const incomingAuthor = input.author || existing.author;
     const incomingProvenance: ContextProvenance = input.provenance || existing.provenance;
     const incomingRequiresVerification =
@@ -493,7 +503,10 @@ export class ContextRepository {
       SET is_resolved = 1, resolved_at = ?
       WHERE id = ?
     `);
-    stmt.run(now, conflictId);
+    const info = stmt.run(now, conflictId);
+    if (Number(info.changes) === 0) {
+      throw new Error(`Context conflict not found with id: ${conflictId}`);
+    }
   }
 
   public getHandoff(sessionId: string): ContextDocument | null {

@@ -20,11 +20,12 @@ export class TaskPolicy {
     { pattern: /\b(pull[- ]request|pr)\b.*\bmerge\b/i, reason: 'PR merge operations require explicit approval' },
     { pattern: /\b(publish|release)\b.*\b(npm|package|gem|pip|cargo)\b/i, reason: 'Package release / publish operations require approval' },
     { pattern: /\b(deploy|deployment)\b/i, reason: 'Production / staging deployment operations require explicit approval' },
-    { pattern: /\b(delete|remove|rm\s+-rf)\b.*\b(all|entire|recursive|database|table)\b/i, reason: 'Destructive deletion operations require explicit approval' },
+    { pattern: /\b(delete|remove|rm\s+-(?:rf|fr|r))\b.*(?:\b(?:all|entire|recursive|database|table)\b|[\s"'`][/~])/i, reason: 'Destructive deletion operations require explicit approval' },
+    { pattern: /\bgit\s+(?:reset\s+--hard|clean\s+-[a-z]*f)/i, reason: 'Destructive git reset/clean operations require explicit approval' },
     { pattern: /\b(drop|truncate)\b.*\b(table|database|schema|log)\b/i, reason: 'Database drop or truncate operations require explicit approval' },
     { pattern: /(?:\.env\b|\b(?:secrets?|tokens?|private[-_]key|credentials?|api_?keys?|passwords?|passwd)\b|aws_secret|access_key|_secret)/i, reason: 'Access to credentials or secrets requires explicit approval' },
     { pattern: /\b(systemctl|chmod\s+777|chown|sudo|iptables|sysctl|global\s+config)\b/i, reason: 'System-level or global configuration changes require explicit approval' },
-    { pattern: /\b(\.\.\/|\/etc\/|\/var\/|\/usr\/|\/root|~\/)\b/i, reason: 'Modifying files outside the selected repository requires explicit approval' },
+    { pattern: /(?:^|[\s"'`(=:])(?:\.\.[/\\]|\/(?:etc|var|usr|root|proc|sys)\/|~\/)/i, reason: 'Modifying files outside the selected repository requires explicit approval' },
     { pattern: /\b(security[- ]settings|trust[- ]policy|bypass[- ]approval)\b/i, reason: 'Modifying security or trust policy settings requires explicit approval' },
   ];
 

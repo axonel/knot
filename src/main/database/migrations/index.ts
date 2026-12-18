@@ -7,12 +7,10 @@ import { migration005 } from './005-context-vault.js';
 import { migration006 } from './006-unified-timeline.js';
 import { migration007 } from './007-reliability-hardening.js';
 import { migration008 } from './008-security-trust-policy.js';
+import { migration009 } from './009-performance-indexes.js';
 
-export interface Migration {
-  version: number;
-  name: string;
-  up: (db: DatabaseSync) => void;
-}
+import type { Migration } from './types.js';
+export type { Migration };
 
 const allMigrations: Migration[] = [
   migration001,
@@ -23,6 +21,7 @@ const allMigrations: Migration[] = [
   migration006,
   migration007,
   migration008,
+  migration009,
 ];
 
 export function runMigrations(db: DatabaseSync, migrations: Migration[] = allMigrations): void {
@@ -52,7 +51,11 @@ export function runMigrations(db: DatabaseSync, migrations: Migration[] = allMig
         insertStmt.run(migration.version, migration.name, new Date().toISOString());
         db.exec('COMMIT;');
       } catch (err) {
-        db.exec('ROLLBACK;');
+        try {
+          db.exec('ROLLBACK;');
+        } catch {
+          // Preserve original migration error if SQLite already rolled back
+        }
         throw new Error(
           `Failed to execute migration ${migration.version} (${migration.name}): ${
             err instanceof Error ? err.message : String(err)

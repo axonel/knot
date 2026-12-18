@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { Migration } from './index.js';
+import type { Migration } from './types.js';
 
 export const migration007: Migration = {
   version: 7,

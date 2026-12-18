@@ -245,13 +245,40 @@ A complete chronological transcript is maintained by Knot at:
   fs.renameSync(tempFile, instructionsPath);
 }
 
+function assertSafePathSegment(segment: string, label: string): string {
+  if (
+    !segment ||
+    typeof segment !== 'string' ||
+    segment.includes('\0') ||
+    segment === '.' ||
+    segment === '..' ||
+    segment.includes('/') ||
+    segment.includes('\\')
+  ) {
+    throw new Error(`Invalid ${label}: path traversal or illegal path characters detected.`);
+  }
+  return segment;
+}
+
+function assertWithinBridgeRoot(bridgeRoot: string, targetPath: string): string {
+  const resolvedRoot = path.resolve(bridgeRoot);
+  const resolvedTarget = path.resolve(targetPath);
+  const rel = path.relative(resolvedRoot, resolvedTarget);
+  if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
+    throw new Error(`Path "${resolvedTarget}" escapes bridge root "${resolvedRoot}".`);
+  }
+  return resolvedTarget;
+}
+
 export function resolveSessionPaths(
   bridgeRoot: string,
   projectId: string,
   sessionId: string
 ): SessionBridgePaths {
-  const projectDir = path.join(bridgeRoot, 'projects', projectId);
-  const sessionDir = path.join(projectDir, 'sessions', sessionId);
+  const safeProjectId = assertSafePathSegment(projectId, 'projectId');
+  const safeSessionId = assertSafePathSegment(sessionId, 'sessionId');
+  const projectDir = assertWithinBridgeRoot(bridgeRoot, path.join(bridgeRoot, 'projects', safeProjectId));
+  const sessionDir = assertWithinBridgeRoot(bridgeRoot, path.join(projectDir, 'sessions', safeSessionId));
   const inboxDir = path.join(sessionDir, 'inbox', 'chatgpt');
   const processedDir = path.join(sessionDir, 'processed', 'chatgpt');
   const rejectedDir = path.join(sessionDir, 'rejected', 'chatgpt');
@@ -404,7 +431,8 @@ export function writeContextManifest(
 ): ContextManifest {
   ensureBridgeRoot(bridgeRoot);
 
-  const projectDir = path.join(bridgeRoot, 'projects', project.id);
+  const safeProjectId = assertSafePathSegment(project.id, 'projectId');
+  const projectDir = assertWithinBridgeRoot(bridgeRoot, path.join(bridgeRoot, 'projects', safeProjectId));
   const projectContextDir = path.join(projectDir, 'context');
   fs.mkdirSync(projectContextDir, { recursive: true });
 
@@ -417,17 +445,19 @@ export function writeContextManifest(
   let handoffItem: ContextManifest['handoff'] = null;
 
   for (const doc of contextDocs) {
+    const safeDocId = assertSafePathSegment(doc.id, 'contextId');
     let docDir = projectContextDir;
-    let relPath = `projects/${project.id}/context/${doc.id}.md`;
+    let relPath = `projects/${safeProjectId}/context/${safeDocId}.md`;
 
     if (doc.scope === 'session' && doc.sessionId) {
-      docDir = path.join(projectDir, 'sessions', doc.sessionId, 'context');
-      relPath = `projects/${project.id}/sessions/${doc.sessionId}/context/${doc.id}.md`;
+      const safeSessionId = assertSafePathSegment(doc.sessionId, 'sessionId');
+      docDir = assertWithinBridgeRoot(bridgeRoot, path.join(projectDir, 'sessions', safeSessionId, 'context'));
+      relPath = `projects/${safeProjectId}/sessions/${safeSessionId}/context/${safeDocId}.md`;
     }
 
     fs.mkdirSync(docDir, { recursive: true });
-    const docFilePath = path.join(docDir, `${doc.id}.md`);
-    const tempDocFile = path.join(docDir, `${doc.id}.tmp.${Date.now()}`);
+    const docFilePath = assertWithinBridgeRoot(bridgeRoot, path.join(docDir, `${safeDocId}.md`));
+    const tempDocFile = assertWithinBridgeRoot(bridgeRoot, path.join(docDir, `${safeDocId}.tmp.${Date.now()}`));
 
     const headerObj = {
       id: doc.id,

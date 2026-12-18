@@ -3,8 +3,21 @@ import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 
+function resolveReleaseDir(argv) {
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--dir' && argv[i + 1]) {
+      return path.resolve(argv[i + 1]);
+    }
+    if (argv[i].startsWith('--dir=')) {
+      return path.resolve(argv[i].slice('--dir='.length));
+    }
+  }
+  return path.resolve(process.env.RELEASE_DIR || 'release');
+}
+
 const projectRoot = path.resolve(import.meta.dirname, '..');
-const executable = path.join(projectRoot, 'release', 'linux-unpacked', 'knot');
+const releaseDir = resolveReleaseDir(process.argv.slice(2));
+const executable = path.join(releaseDir, 'linux-unpacked', 'knot');
 
 if (!fs.existsSync(executable)) {
   console.error(`❌ Packaged executable not found at: ${executable}`);

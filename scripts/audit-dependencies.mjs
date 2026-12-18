@@ -4,11 +4,18 @@
  * Dependency Security Audit Automation
  *
  * Runs `npm audit --json` and inspects vulnerability advisories.
- * Distinguishes between production runtime dependencies and build/packaging tooling.
+ * Determines actual production vs. development-tooling reachability directly
+ * from `package-lock.json` instead of relying on incomplete `audit.effects` links.
+ *
  * Fails if:
- * 1. ANY production vulnerability is detected.
- * 2. ANY unknown/unreviewed devDependency vulnerability is detected.
- * 3. An accepted dev-only vulnerability has passed its review expiry date.
+ * 1. `npm audit` fails to return valid audit data.
+ * 2. ANY production vulnerability is detected (never eligible for exceptions).
+ * 3. ANY unknown/unreviewed devDependency vulnerability is detected.
+ * 4. An accepted dev-only vulnerability has passed its review expiry date.
+ *
+ * Exceptions are matched strictly by BOTH packageName AND exact advisory ID
+ * (never by packageName alone), so newly disclosed advisories in an already-
+ * excepted package cannot be silently suppressed.
  */
 
 import { execSync } from 'node:child_process';
@@ -19,21 +26,114 @@ import path from 'node:path';
 // Production dependencies are NEVER eligible for exceptions.
 const DOCUMENTED_AUDIT_EXCEPTIONS = [
   {
-    id: 'GHSA-g3hv-75wg-m249',
-    packageName: 'minimatch',
+    id: 'GHSA-c6wh-w8c3-cv3g',
+    packageName: 'glob',
     severity: 'moderate',
+    allowedNodes: ['node_modules/glob'],
     affectedPaths: [
-      '@electron/universal > minimatch',
-      'app-builder-lib > minimatch',
-      'electron-builder > app-builder-lib > minimatch',
-      'electron-builder > @electron/universal > minimatch',
+      'electron-builder > app-builder-lib > electron-builder-squirrel-windows > electron-winstaller > temp > rimraf > glob',
     ],
     scope: 'devDependency',
-    toolingContext: 'Packaging tooling (electron-builder); not bundled into runtime application',
-    remediationBlocker: 'Remediation requires downgrading electron-builder to v25 which breaks Electron 45 compatibility',
-    expiryDate: '2027-05-30',
+    toolingContext:
+      'Windows Squirrel installer packaging chain (electron-winstaller > temp@0.9.4 > rimraf@2.6.3); never bundled into runtime app.asar and never executed on Linux builds',
+    remediationBlocker:
+      'temp@0.9.4 uses callback-based rimraf v2 APIs (rimrafSync / rimraf cb), incompatible with glob >= 9; waiting on upstream electron-builder v27 removal/upgrade of electron-winstaller',
+    expiryDate: '2027-06-18',
   },
 ];
+
+function extractGhsaId(url) {
+  if (!url || typeof url !== 'string') return null;
+  const match = url.match(/GHSA-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}/i);
+  return match ? match[0] : null;
+}
+
+/**
+ * Resolves a dependency name from a package-lock node path according to
+ * Node.js module resolution (walking up parent node_modules directories).
+ */
+function resolveDepNode(lockPackages, fromNodePath, depName) {
+  let current = fromNodePath;
+  while (true) {
+    const candidate = current ? `${current}/node_modules/${depName}` : `node_modules/${depName}`;
+    if (Object.prototype.hasOwnProperty.call(lockPackages, candidate)) {
+      return candidate;
+    }
+    const idx = current.lastIndexOf('/node_modules/');
+    if (idx === -1) {
+      const rootCandidate = `node_modules/${depName}`;
+      return Object.prototype.hasOwnProperty.call(lockPackages, rootCandidate) ? rootCandidate : null;
+    }
+    current = current.slice(0, idx);
+  }
+}
+
+/**
+ * Computes the exact set of lockfile node paths reachable from root dependencies
+ * vs root devDependencies.
+ */
+function computeReachableSets(lockJson, pkgJson) {
+  const lockPackages = lockJson.packages || {};
+  const prodReachable = new Set();
+  const devReachable = new Set();
+
+  function walk(rootNames, targetSet) {
+    const queue = [];
+    for (const name of rootNames) {
+      const node = resolveDepNode(lockPackages, '', name);
+      if (node) queue.push(node);
+    }
+
+    while (queue.length > 0) {
+      const nodePath = queue.shift();
+      if (targetSet.has(nodePath)) continue;
+      targetSet.add(nodePath);
+
+      const entry = lockPackages[nodePath];
+      if (!entry) continue;
+
+      const depNames = [
+        ...Object.keys(entry.dependencies || {}),
+        ...Object.keys(entry.optionalDependencies || {}),
+        ...Object.keys(entry.peerDependencies || {}),
+      ];
+      for (const dep of depNames) {
+        const resolved = resolveDepNode(lockPackages, nodePath, dep);
+        if (resolved && !targetSet.has(resolved)) {
+          queue.push(resolved);
+        }
+      }
+    }
+  }
+
+  walk(Object.keys(pkgJson.dependencies || {}), prodReachable);
+  walk(Object.keys(pkgJson.optionalDependencies || {}), prodReachable);
+  walk(Object.keys(pkgJson.devDependencies || {}), devReachable);
+
+  return { prodReachable, devReachable };
+}
+
+function classifyPackageScope(vulnData, prodReachable, devReachable) {
+  const nodes = vulnData.nodes || [];
+  let hitsProd = false;
+  let hitsDev = false;
+
+  for (const node of nodes) {
+    if (prodReachable.has(node)) {
+      hitsProd = true;
+    }
+    if (devReachable.has(node)) {
+      hitsDev = true;
+    }
+  }
+
+  // Conservative rule: if ANY path is reachable from production dependencies,
+  // or if no node could be classified, treat as production.
+  if (hitsProd) return { isDev: false, scopeSource: 'lockfile-prod' };
+  if (hitsDev) return { isDev: true, scopeSource: 'lockfile-dev-only' };
+  if (vulnData.dev === true) return { isDev: true, scopeSource: 'audit-dev-flag' };
+  return { isDev: false, scopeSource: 'unclassified-fail-safe-prod' };
+}
 
 console.log('🔍 Running automated dependency security audit (npm audit)...');
 
@@ -41,7 +141,7 @@ let auditOutput = '';
 try {
   auditOutput = execSync('npm audit --json', { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] });
 } catch (err) {
-  // npm audit exits with code 1 if vulnerabilities are present
+  // npm audit exits with code 1 when vulnerabilities are present
   if (err.stdout) {
     auditOutput = err.stdout.toString();
   } else {
@@ -58,70 +158,29 @@ try {
   process.exit(1);
 }
 
+if (!auditJson || typeof auditJson !== 'object' || auditJson.error || !auditJson.vulnerabilities) {
+  console.error('❌ npm audit returned an error or invalid report:', JSON.stringify(auditJson?.error || auditJson));
+  process.exit(1);
+}
+
+const pkgJson = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf-8'));
+const lockJson = JSON.parse(fs.readFileSync(path.resolve('package-lock.json'), 'utf-8'));
+const { prodReachable, devReachable } = computeReachableSets(lockJson, pkgJson);
+
 const vulnerabilities = auditJson.vulnerabilities || {};
 const vulnCount = Object.keys(vulnerabilities).length;
 
 console.log(`📋 Found ${vulnCount} advisory report entries in dependency tree.`);
-
-// Load package.json to identify top-level production dependencies
-const pkgJson = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf-8'));
-const prodDeps = new Set(Object.keys(pkgJson.dependencies || {}));
-const devDeps = new Set(Object.keys(pkgJson.devDependencies || {}));
+console.log(
+  `📦 Lockfile graph reachability: ${prodReachable.size} production node(s), ${devReachable.size} dev-only/tooling node(s).`
+);
 
 const unhandledVulns = [];
 const acceptedVulns = [];
 const today = new Date().toISOString().split('T')[0];
 
-function isDevOnlyPackage(pkgName, vulnData, allVulns) {
-  if (devDeps.has(pkgName)) return true;
-  if (prodDeps.has(pkgName)) return false;
-
-  const visited = new Set();
-  const queue = [...(vulnData.effects || [])];
-
-  let hasProdAncestor = false;
-  let hasDevAncestor = false;
-
-  while (queue.length > 0) {
-    const parent = queue.shift();
-    if (visited.has(parent)) continue;
-    visited.add(parent);
-
-    if (prodDeps.has(parent)) {
-      hasProdAncestor = true;
-    }
-    if (devDeps.has(parent)) {
-      hasDevAncestor = true;
-    }
-
-    const parentVuln = allVulns[parent];
-    if (parentVuln && parentVuln.effects) {
-      for (const grandParent of parentVuln.effects) {
-        queue.push(grandParent);
-      }
-    }
-  }
-
-  if (hasProdAncestor) return false;
-  if (hasDevAncestor) return true;
-
-  // Check nodes path
-  const nodes = vulnData.nodes || [];
-  for (const node of nodes) {
-    for (const devPkg of devDeps) {
-      if (node.includes(`/${devPkg}/`)) {
-        return true;
-      }
-    }
-  }
-
-  return false;
-}
-
 for (const [pkgName, vulnData] of Object.entries(vulnerabilities)) {
-  const isDirect = vulnData.isDirect;
-  const isDev = vulnData.dev === true || isDevOnlyPackage(pkgName, vulnData, vulnerabilities);
-  const severity = vulnData.severity;
+  const { isDev, scopeSource } = classifyPackageScope(vulnData, prodReachable, devReachable);
   const viaList = vulnData.via || [];
 
   for (const via of viaList) {
@@ -130,15 +189,20 @@ for (const [pkgName, vulnData] of Object.entries(vulnerabilities)) {
       continue;
     }
 
-    const advisoryId = via.source ? String(via.source) : via.url ? path.basename(via.url) : null;
+    const numericId = via.source ? String(via.source) : null;
+    const ghsaId = extractGhsaId(via.url);
+    const advisoryId = ghsaId || numericId || (via.url ? path.basename(via.url) : 'N/A');
+    const severity = (via.severity || vulnData.severity || 'unknown').toUpperCase();
     const title = via.title || via.name || 'Unknown vulnerability';
 
-    // Check if covered by a valid documented exception
+    // Strict match: packageName, exact advisory ID, AND narrowly scoped allowedNodes (if configured)
+    const nodes = Array.isArray(vulnData.nodes) ? vulnData.nodes : [];
     const matchedException = DOCUMENTED_AUDIT_EXCEPTIONS.find(
       (exc) =>
-        exc.packageName === pkgName ||
-        exc.id === advisoryId ||
-        (via.url && via.url.includes(exc.id))
+        exc.packageName === pkgName &&
+        (exc.id === ghsaId || exc.id === numericId) &&
+        (!Array.isArray(exc.allowedNodes) ||
+          (nodes.length > 0 && nodes.every((node) => exc.allowedNodes.includes(node))))
     );
 
     if (matchedException) {
@@ -149,6 +213,7 @@ for (const [pkgName, vulnData] of Object.entries(vulnerabilities)) {
           severity,
           title,
           isDev: false,
+          scopeSource,
           error: 'EXCEPTION_NOT_ALLOWED: Documented exceptions are strictly disallowed for production dependencies!',
         });
       } else if (matchedException.expiryDate < today) {
@@ -158,6 +223,7 @@ for (const [pkgName, vulnData] of Object.entries(vulnerabilities)) {
           severity,
           title,
           isDev: true,
+          scopeSource,
           error: `EXPIRED_EXCEPTION: Exception expired on ${matchedException.expiryDate}. Must be re-audited and updated.`,
         });
       } else {
@@ -174,22 +240,29 @@ for (const [pkgName, vulnData] of Object.entries(vulnerabilities)) {
     } else {
       unhandledVulns.push({
         packageName: pkgName,
-        advisoryId: advisoryId || 'N/A',
+        advisoryId,
         severity,
         title,
         isDev,
+        scopeSource,
         error: isDev ? 'UNREVIEWED_DEV_VULNERABILITY' : 'PRODUCTION_VULNERABILITY',
       });
     }
   }
 }
 
-// Generate report summary
+const prodUnhandledCount = unhandledVulns.filter((v) => !v.isDev).length;
+const devUnhandledCount = unhandledVulns.filter((v) => v.isDev).length;
+
 console.log('\n--- Dependency Audit Summary ---');
+console.log(`Production runtime advisories (unhandled): ${prodUnhandledCount}`);
+console.log(`Dev/build-tooling advisories (unhandled):  ${devUnhandledCount}`);
+console.log(`Dev/build-tooling advisories (accepted):   ${acceptedVulns.length}`);
+
 if (acceptedVulns.length > 0) {
-  console.log(`⚠️  Accepted Dev-Tooling Exceptions (${acceptedVulns.length}):`);
+  console.log(`\n⚠️  Accepted Dev-Tooling Exceptions (${acceptedVulns.length}):`);
   for (const acc of acceptedVulns) {
-    console.log(`   - [${acc.severity.toUpperCase()}] ${acc.packageName} (${acc.advisoryId}): ${acc.title}`);
+    console.log(`   - [${acc.severity}] ${acc.packageName} (${acc.advisoryId}): ${acc.title}`);
     console.log(`     Context: ${acc.context} (Expires: ${acc.expires})`);
   }
 }
@@ -197,8 +270,8 @@ if (acceptedVulns.length > 0) {
 if (unhandledVulns.length > 0) {
   console.error(`\n❌ Unhandled or Production Vulnerabilities (${unhandledVulns.length}):`);
   for (const v of unhandledVulns) {
-    console.error(`   - [${v.severity.toUpperCase()}] ${v.packageName} (${v.advisoryId}): ${v.title}`);
-    console.error(`     Error: ${v.error} (Dev dependency: ${v.isDev})`);
+    console.error(`   - [${v.severity}] ${v.packageName} (${v.advisoryId}): ${v.title}`);
+    console.error(`     Error: ${v.error} (Dev dependency: ${v.isDev}, Source: ${v.scopeSource})`);
   }
   console.error('\n🚫 Dependency security audit FAILED. Please remediate or review vulnerabilities.');
   process.exit(1);

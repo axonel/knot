@@ -23,16 +23,19 @@
     "test:coverage": "vitest run --coverage --exclude \"**/antigravity.smoke.test.ts\"",
     "audit:ci": "node scripts/audit-dependencies.mjs",
     "start": "node scripts/start.js",
-    "lint": "eslint src"
+    "lint": "eslint src tests"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/axonel/knot.git"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "Ronak Yadav",
+  "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "bugs": {
     "url": "https://github.com/axonel/knot/issues"
   },
@@ -59,15 +62,32 @@
     "@typescript-eslint/parser": "^8.73.0",
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "^5.1.2",
-    "autoprefixer": "^10.7.0",
     "electron": "^45.4.1",
     "electron-builder": "^26.18.0",
     "eslint": "^10.15.0",
     "jsdom": "^31.0.1",
-    "postcss": "^8.5.33",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "vite": "^8.3.8",
     "vitest": "^5.1.1"
+  },
+  "overrides": {
+    "app-builder-lib": {
+      "semver": "^7.8.6",
+      "minimatch": "^11.0.17",
+      "tar": "^8.1.9",
+      "@electron/asar": "^4.3.4"
+    },
+    "@electron/asar": {
+      "glob": "^14.0.9",
+      "minimatch": "^11.0.17"
+    },
+    "@electron/universal": {
+      "minimatch": "^11.0.17",
+      "@electron/asar": "^4.3.4"
+    },
+    "node-gyp": {
+      "tar": "^8.1.9"
+    }
   }
 }

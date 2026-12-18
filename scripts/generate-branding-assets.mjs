@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 
 const projectRoot = path.resolve(import.meta.dirname, '..');
-const sourceAsset = path.join(projectRoot, 'public', 'icons', 'Vivid Orange Interlocking Knot Logo.png');
+const sourceAsset = path.join(projectRoot, 'build', 'source', 'Vivid Orange Interlocking Knot Logo.png');
 
 if (!fs.existsSync(sourceAsset)) {
   console.error('Source asset missing:', sourceAsset);
@@ -11,9 +12,10 @@ if (!fs.existsSync(sourceAsset)) {
 }
 
 console.log('1. Reading master asset and keying background to transparent alpha...');
-const tempDir = '/tmp';
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'knot-branding-'));
+try {
 const rawPath = path.join(tempDir, 'raw_input.rgba');
-execSync(`magick "${sourceAsset}" -depth 8 "${rawPath}"`);
+execFileSync('magick', [sourceAsset, '-depth', '8', rawPath]);
 
 const raw = fs.readFileSync(rawPath);
 const out = Buffer.alloc(raw.length);
@@ -57,11 +59,11 @@ const tempRaw = path.join(tempDir, 'knot_transparent_raw.rgba');
 fs.writeFileSync(tempRaw, out);
 
 const transparentFull = path.join(tempDir, 'knot_transparent_full.png');
-execSync(`magick -size 1254x1254 -depth 8 rgba:"${tempRaw}" "${transparentFull}"`);
+execFileSync('magick', ['-size', '1254x1254', '-depth', '8', `rgba:${tempRaw}`, transparentFull]);
 
 // Crop 768x768 centered at mark center (X=626.5, Y=625.0) -> offset +242+241
 const master768 = path.join(tempDir, 'knot_master_768.png');
-execSync(`magick "${transparentFull}" -crop 768x768+242+241 +repage "${master768}"`);
+execFileSync('magick', [transparentFull, '-crop', '768x768+242+241', '+repage', master768]);
 console.log('2. Created transparent master 768x768 at:', master768);
 
 // Generate all PNG resolutions
@@ -77,7 +79,7 @@ for (const size of sizes) {
   const buildTarget = path.join(buildIconsDir, `${size}x${size}.png`);
   const publicTarget = path.join(publicIconsDir, `${size}x${size}.png`);
   
-  execSync(`magick "${master768}" -filter Lanczos -resize ${size}x${size} "${buildTarget}"`);
+  execFileSync('magick', [master768, '-filter', 'Lanczos', '-resize', `${size}x${size}`, buildTarget]);
   fs.copyFileSync(buildTarget, publicTarget);
   console.log(` - Generated ${size}x${size}.png`);
 }
@@ -87,9 +89,7 @@ const buildIconPng = path.join(projectRoot, 'build', 'icon.png');
 fs.copyFileSync(path.join(buildIconsDir, '512x512.png'), buildIconPng);
 console.log(' - Copied 512x512.png to build/icon.png');
 
-// Clean up temp raw files
-fs.unlinkSync(rawPath);
-fs.unlinkSync(tempRaw);
-fs.unlinkSync(transparentFull);
-
 console.log('✅ Raster icons generated successfully.');
+} finally {
+  fs.rmSync(tempDir, { recursive: true, force: true });
+}

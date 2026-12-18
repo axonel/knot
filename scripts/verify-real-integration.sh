@@ -51,11 +51,13 @@ else
 fi
 echo ""
 
-# 5. Build and packaging check
-echo "5. Verifying build artifacts..."
+# 5. Build and packaging check (isolated output directory)
+echo "5. Verifying build and isolated candidate packaging..."
+VERIFY_RELEASE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/knot-verify-pkg-XXXXXX")
+trap 'rm -rf "$VERIFY_RELEASE_DIR"' EXIT
 npm run build
-npm run package:dir
-node scripts/verify-packaging.mjs
+npx electron-builder --publish never --linux AppImage dir "-c.directories.output=$VERIFY_RELEASE_DIR"
+node scripts/verify-packaging.mjs --dir "$VERIFY_RELEASE_DIR"
 echo ""
 
 echo "========================================================"

@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 
 export function uninstallDesktopIntegration(options = {}) {
   const home = options.home || os.homedir();
@@ -42,15 +43,15 @@ export function uninstallDesktopIntegration(options = {}) {
     fs.unlinkSync(svgIcon);
   }
 
-  // 4. Update desktop database
+  // 4. Update desktop database and icon cache (no shell interpolation)
   try {
-    execSync(`update-desktop-database "${appsDir}"`, { stdio: 'ignore' });
+    execFileSync('update-desktop-database', [appsDir], { stdio: 'ignore' });
   } catch {
     // optional
   }
 
   try {
-    execSync(`gtk-update-icon-cache -f -t "${iconsBaseDir}"`, { stdio: 'ignore' });
+    execFileSync('gtk-update-icon-cache', ['-f', '-t', iconsBaseDir], { stdio: 'ignore' });
   } catch {
     // optional
   }
@@ -58,6 +59,6 @@ export function uninstallDesktopIntegration(options = {}) {
   console.log('✅ Knot desktop integration removed cleanly.');
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   uninstallDesktopIntegration();
 }

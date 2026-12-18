@@ -8,7 +8,13 @@
   },
   "files": [
     "dist/**/*",
-    "package.json"
+    "package.json",
+    "!node_modules/**/*",
+    "node_modules/chokidar/**/*",
+    "node_modules/readdirp/**/*",
+    "node_modules/diff/**/*",
+    "!**/*.map",
+    "!**/*.d.ts"
   ],
   "extraMetadata": {
     "main": "dist/main/index.js"
@@ -19,6 +25,6 @@
     "icon": "build/icons",
     "syncDesktopName": true,
     "description": "Where AI agents work together.",
-    "synopsis": "Desktop Commander Process Manager"
+    "synopsis": "Where AI agents work together."
   }
 }

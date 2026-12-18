@@ -86,6 +86,9 @@
       "minimatch": "^11.0.17",
       "@electron/asar": "^4.3.4"
     },
+    "glob@7.2.3": {
+      "minimatch": "^11.0.17"
+    },
     "node-gyp": {
       "tar": "^8.1.9"
     }

@@ -1,27 +1,22 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { KnotLogo } from '../src/renderer/components/KnotLogo.js';
-import { DesktopCommanderLogo } from '../src/renderer/components/DesktopCommanderLogo.js';
-import { StatusBadge } from '../src/renderer/components/DesktopCommander/StatusBadge.js';
-import { ProcessManager } from '../src/renderer/components/DesktopCommander/ProcessManager.js';
-import { StatusPill } from '../src/renderer/components/ProjectManager/StatusPill.js';
-import { ProjectList } from '../src/renderer/components/ProjectManager/ProjectList.js';
-import { ProjectDetail } from '../src/renderer/components/ProjectManager/ProjectDetail.js';
-import { SessionDetail } from '../src/renderer/components/ProjectManager/SessionDetail.js';
 import { App } from '../src/renderer/App.js';
-import { ConnectionStatusCard } from '../src/renderer/components/Bridge/ConnectionStatusCard.js';
-import { HandshakeModal } from '../src/renderer/components/Bridge/HandshakeModal.js';
-import { BridgeMessagesPanel } from '../src/renderer/components/Bridge/BridgeMessagesPanel.js';
-import { AgentStatusCard } from '../src/renderer/components/Antigravity/AgentStatusCard.js';
-import { ConversationTimeline } from '../src/renderer/components/Antigravity/ConversationTimeline.js';
-import { Composer } from '../src/renderer/components/Antigravity/Composer.js';
 import { CollaborationWorkspace } from '../src/renderer/components/Workspace/CollaborationWorkspace.js';
-import { ChatGptActivityPanel } from '../src/renderer/components/Workspace/ChatGptActivityPanel.js';
 import { AntigravityExecutionPanel } from '../src/renderer/components/Workspace/AntigravityExecutionPanel.js';
-import { SharedConversationPanel } from '../src/renderer/components/Workspace/SharedConversationPanel.js';
-import { DirectoryAccessDiagnostic } from '../src/renderer/components/Workspace/DirectoryAccessDiagnostic.js';
-import { ProcessStatusInfo, LogEntry, Project, Session, Message, BridgeStatusInfo, AntigravityStatus } from '../src/shared/types.js';
+import { ConversationStream } from '../src/renderer/components/Workspace/ConversationStream.js';
+import {
+  ConfirmActionModal,
+  EditProjectModal,
+  NewProjectModal,
+  RenameSessionModal,
+} from '../src/renderer/components/Workspace/WorkspaceModals.js';
+import { AboutSettingsSection } from '../src/renderer/components/Settings/AboutSettingsSection.js';
+import { AgentsSettingsSection } from '../src/renderer/components/Settings/AgentsSettingsSection.js';
+import { ConnectionsSettingsSection } from '../src/renderer/components/Settings/ConnectionsSettingsSection.js';
+import { SystemStatusProvider } from '../src/renderer/hooks/useSystemStatus.js';
+import type { Project, Session, Message } from '../src/shared/types.js';
 
 function createMockKnotApi() {
   return {
@@ -44,19 +39,113 @@ function createMockKnotApi() {
     projects: {
       list: vi.fn().mockResolvedValue([]),
       get: vi.fn().mockResolvedValue(null),
-      create: vi.fn().mockImplementation((d) => Promise.resolve({ id: 'p-1', trustPolicy: 'approval_required', ...d, createdAt: '', updatedAt: '', archivedAt: null, sessionCount: 0 })),
-      update: vi.fn().mockImplementation((id, d) => Promise.resolve({ id, trustPolicy: 'approval_required', ...d, createdAt: '', updatedAt: '', archivedAt: null, sessionCount: 0 })),
-      updateTrustPolicy: vi.fn().mockImplementation((id, trustPolicy) => Promise.resolve({ id, name: 'P', trustPolicy, repositoryPath: null, repositoryRemote: null, createdAt: '', updatedAt: '', archivedAt: null, sessionCount: 0 })),
-      archive: vi.fn().mockImplementation((id) => Promise.resolve({ id, name: 'Archived', trustPolicy: 'approval_required', repositoryPath: null, repositoryRemote: null, createdAt: '', updatedAt: '', archivedAt: new Date().toISOString(), sessionCount: 0 })),
-      unarchive: vi.fn().mockImplementation((id) => Promise.resolve({ id, name: 'Active', trustPolicy: 'approval_required', repositoryPath: null, repositoryRemote: null, createdAt: '', updatedAt: '', archivedAt: null, sessionCount: 0 })),
+      create: vi.fn().mockImplementation((d) =>
+        Promise.resolve({
+          id: 'p-1',
+          trustPolicy: 'approval_required',
+          ...d,
+          createdAt: '',
+          updatedAt: '',
+          archivedAt: null,
+          sessionCount: 0,
+        })
+      ),
+      update: vi.fn().mockImplementation((id, d) =>
+        Promise.resolve({
+          id,
+          trustPolicy: 'approval_required',
+          ...d,
+          createdAt: '',
+          updatedAt: '',
+          archivedAt: null,
+          sessionCount: 0,
+        })
+      ),
+      updateTrustPolicy: vi.fn().mockImplementation((id, trustPolicy) =>
+        Promise.resolve({
+          id,
+          name: 'P',
+          trustPolicy,
+          repositoryPath: null,
+          repositoryRemote: null,
+          createdAt: '',
+          updatedAt: '',
+          archivedAt: null,
+          sessionCount: 0,
+        })
+      ),
+      archive: vi.fn().mockImplementation((id) =>
+        Promise.resolve({
+          id,
+          name: 'Archived',
+          trustPolicy: 'approval_required',
+          repositoryPath: null,
+          repositoryRemote: null,
+          createdAt: '',
+          updatedAt: '',
+          archivedAt: new Date().toISOString(),
+          sessionCount: 0,
+        })
+      ),
+      unarchive: vi.fn().mockImplementation((id) =>
+        Promise.resolve({
+          id,
+          name: 'Active',
+          trustPolicy: 'approval_required',
+          repositoryPath: null,
+          repositoryRemote: null,
+          createdAt: '',
+          updatedAt: '',
+          archivedAt: null,
+          sessionCount: 0,
+        })
+      ),
       selectDirectory: vi.fn().mockResolvedValue('/mock/path'),
     },
     sessions: {
       list: vi.fn().mockResolvedValue([]),
       get: vi.fn().mockResolvedValue(null),
-      create: vi.fn().mockImplementation((d) => Promise.resolve({ id: 's-1', ...d, status: 'active', createdAt: '', updatedAt: '', lastActivityAt: '', startedAt: '', endedAt: null, metadata: null })),
-      updateStatus: vi.fn().mockImplementation((id, status) => Promise.resolve({ id, projectId: 'p-1', title: 'S', status, createdAt: '', updatedAt: '', lastActivityAt: '', startedAt: '', endedAt: null, metadata: null })),
-      updateTitle: vi.fn().mockImplementation((id, title) => Promise.resolve({ id, projectId: 'p-1', title, status: 'active', createdAt: '', updatedAt: '', lastActivityAt: '', startedAt: '', endedAt: null, metadata: null })),
+      create: vi.fn().mockImplementation((d) =>
+        Promise.resolve({
+          id: 's-1',
+          ...d,
+          status: 'active',
+          createdAt: '',
+          updatedAt: '',
+          lastActivityAt: '',
+          startedAt: '',
+          endedAt: null,
+          metadata: null,
+        })
+      ),
+      updateStatus: vi.fn().mockImplementation((id, status) =>
+        Promise.resolve({
+          id,
+          projectId: 'p-1',
+          title: 'S',
+          status,
+          createdAt: '',
+          updatedAt: '',
+          lastActivityAt: '',
+          startedAt: '',
+          endedAt: null,
+          metadata: null,
+        })
+      ),
+      updateTitle: vi.fn().mockImplementation((id, title) =>
+        Promise.resolve({
+          id,
+          projectId: 'p-1',
+          title,
+          status: 'active',
+          createdAt: '',
+          updatedAt: '',
+          lastActivityAt: '',
+          startedAt: '',
+          endedAt: null,
+          metadata: null,
+        })
+      ),
     },
     messages: {
       list: vi.fn().mockResolvedValue([]),
@@ -65,14 +154,47 @@ function createMockKnotApi() {
     tasks: {
       list: vi.fn().mockResolvedValue([]),
       get: vi.fn().mockResolvedValue(null),
-      create: vi.fn().mockImplementation((d) => Promise.resolve({ id: 't-1', ...d, status: 'pending', createdAt: '', updatedAt: '', startedAt: null, completedAt: null, payload: null })),
-      updateStatus: vi.fn().mockImplementation((id, status) => Promise.resolve({ id, sessionId: 's-1', title: 'T', status, createdAt: '', updatedAt: '', startedAt: null, completedAt: null, payload: null })),
+      create: vi.fn().mockImplementation((d) =>
+        Promise.resolve({
+          id: 't-1',
+          ...d,
+          status: 'pending',
+          createdAt: '',
+          updatedAt: '',
+          startedAt: null,
+          completedAt: null,
+          payload: null,
+        })
+      ),
+      updateStatus: vi.fn().mockImplementation((id, status) =>
+        Promise.resolve({
+          id,
+          sessionId: 's-1',
+          title: 'T',
+          status,
+          createdAt: '',
+          updatedAt: '',
+          startedAt: null,
+          completedAt: null,
+          payload: null,
+        })
+      ),
     },
     events: {
       list: vi.fn().mockResolvedValue([]),
       append: vi.fn().mockImplementation((d) => Promise.resolve({ id: 'e-1', ...d, createdAt: '' })),
       getTaskTrace: vi.fn().mockResolvedValue({
-        task: { id: 't-1', sessionId: 's-1', title: 'Task 1', status: 'succeeded', createdAt: '', updatedAt: '', startedAt: null, completedAt: null, payload: null },
+        task: {
+          id: 't-1',
+          sessionId: 's-1',
+          title: 'Task 1',
+          status: 'succeeded',
+          createdAt: '',
+          updatedAt: '',
+          startedAt: null,
+          completedAt: null,
+          payload: null,
+        },
         events: [],
         stages: [],
         summary: {
@@ -280,10 +402,22 @@ function createMockKnotApi() {
       getDiagnostics: vi.fn().mockResolvedValue({
         status: 'healthy',
         timestamp: new Date().toISOString(),
-        database: { available: true, path: ':memory:', version: 7, walMode: true, busyTimeout: 5000 },
+        database: { available: true, path: ':memory:', version: 8, walMode: true, busyTimeout: 5000 },
         bridge: { status: 'watching', activeWatchersCount: 1, watchedPaths: [], pendingInboundCount: 0, rejectedCount: 0 },
-        orchestration: { activeProcessesCount: 0, runningTasksCount: 0, queuedTasksCount: 0, awaitingApprovalCount: 0, interruptedTasksCount: 0, pendingResultsPublicationCount: 0 },
-        reconciliation: { lastReconciliationAt: new Date().toISOString(), lastDurationMs: 5, issuesDetectedTotal: 0, issuesRepairedTotal: 0 },
+        orchestration: {
+          activeProcessesCount: 0,
+          runningTasksCount: 0,
+          queuedTasksCount: 0,
+          awaitingApprovalCount: 0,
+          interruptedTasksCount: 0,
+          pendingResultsPublicationCount: 0,
+        },
+        reconciliation: {
+          lastReconciliationAt: new Date().toISOString(),
+          lastDurationMs: 5,
+          issuesDetectedTotal: 0,
+          issuesRepairedTotal: 0,
+        },
       }),
       reconcile: vi.fn().mockResolvedValue({
         id: 'mock-reconciliation',
@@ -351,7 +485,8 @@ function createMockKnotApi() {
 
 describe('UI and Branding Components', () => {
   beforeEach(() => {
-    window.knotApi = createMockKnotApi();
+    window.localStorage.clear();
+    (window as any).knotApi = createMockKnotApi();
   });
 
   describe('KnotLogo', () => {
@@ -367,761 +502,228 @@ describe('UI and Branding Components', () => {
     });
   });
 
-  describe('DesktopCommanderLogo', () => {
-    it('renders the Desktop Commander geometric icon', () => {
-      render(<DesktopCommanderLogo />);
-      expect(screen.getByLabelText('Desktop Commander icon')).toBeInTheDocument();
+  describe('App Shell', () => {
+    it('renders the complete Knot unified application workspace', () => {
+      render(<App />);
+
+      expect(screen.getAllByText('Knot').length).toBeGreaterThan(0);
+      expect(screen.getByTestId('unified-app-shell')).toBeInTheDocument();
+      expect(screen.getByTestId('app-topbar')).toHaveTextContent('No active session');
+      expect(screen.getByTestId('unified-sidebar')).toBeInTheDocument();
+      expect(screen.getByTestId('app-statusbar')).toBeInTheDocument();
+      expect(screen.getByTestId('sidebar-settings-btn')).toBeInTheDocument();
     });
   });
 
-  describe('StatusBadge', () => {
-    it('renders different process states correctly', () => {
-      const { rerender } = render(<StatusBadge state="Stopped" />);
-      expect(screen.getByTestId('status-badge')).toHaveTextContent('Stopped');
+  describe('Secondary Dialogs & Settings Sections', () => {
+    it('renders NewProjectModal, EditProjectModal, RenameSessionModal, and ConfirmActionModal', () => {
+      const dummyProj: Project = {
+        id: 'p-modal',
+        name: 'Alpha',
+        repositoryPath: '/repo/alpha',
+        repositoryRemote: null,
+        trustPolicy: 'approval_required',
+        createdAt: '',
+        updatedAt: '',
+        archivedAt: null,
+      };
+      const dummySess: Session = {
+        id: 's-modal',
+        projectId: 'p-modal',
+        title: 'Sprint 2',
+        status: 'active',
+        createdAt: '',
+        updatedAt: '',
+        lastActivityAt: '',
+        startedAt: '',
+        endedAt: null,
+        metadata: null,
+      };
+      const onSaveEdit = vi.fn().mockResolvedValue(undefined);
+      const { rerender } = render(
+        <NewProjectModal
+          isOpen={true}
+          name="Alpha"
+          repoPath="/repo/alpha"
+          error={null}
+          onNameChange={vi.fn()}
+          onRepoPathChange={vi.fn()}
+          onSelectDirectory={vi.fn()}
+          onSubmit={vi.fn()}
+          onCancel={vi.fn()}
+        />
+      );
+      expect(screen.getByTestId('new-project-dialog')).toBeInTheDocument();
 
-      rerender(<StatusBadge state="Starting" />);
-      expect(screen.getByTestId('status-badge')).toHaveTextContent('Starting');
+      rerender(
+        <EditProjectModal
+          isOpen={true}
+          project={dummyProj}
+          error={null}
+          onSave={onSaveEdit}
+          onClose={vi.fn()}
+          onSelectDirectory={vi.fn().mockResolvedValue(null)}
+        />
+      );
+      expect(screen.getByTestId('edit-project-dialog')).toBeInTheDocument();
+      expect(screen.getByTestId('edit-project-name-input')).toHaveValue('Alpha');
 
-      rerender(<StatusBadge state="Running" />);
-      expect(screen.getByTestId('status-badge')).toHaveTextContent('Running');
+      rerender(
+        <RenameSessionModal
+          isOpen={true}
+          session={dummySess}
+          error={null}
+          onSave={vi.fn().mockResolvedValue(undefined)}
+          onClose={vi.fn()}
+        />
+      );
+      expect(screen.getByTestId('rename-session-dialog')).toBeInTheDocument();
+      expect(screen.getByTestId('rename-session-input')).toHaveValue('Sprint 2');
 
-      rerender(<StatusBadge state="Stopping" />);
-      expect(screen.getByTestId('status-badge')).toHaveTextContent('Stopping');
-
-      rerender(<StatusBadge state="Error" />);
-      expect(screen.getByTestId('status-badge')).toHaveTextContent('Error');
+      const onConfirm = vi.fn();
+      rerender(
+        <ConfirmActionModal
+          isOpen={true}
+          title="Archive project?"
+          description="History stays saved."
+          confirmLabel="Archive"
+          loading={false}
+          onConfirm={onConfirm}
+          onCancel={vi.fn()}
+        />
+      );
+      expect(screen.getByTestId('confirm-action-dialog')).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('confirm-action-btn'));
+      expect(onConfirm).toHaveBeenCalledTimes(1);
     });
-  });
 
-  describe('ProcessManager', () => {
-    let mockStatus: ProcessStatusInfo;
-    let mockLogs: LogEntry[];
-    let statusCallback: (status: ProcessStatusInfo) => void;
-    let logCallback: (log: LogEntry) => void;
+    it('renders authentication command guidance in AgentsSettingsSection when auth is required', async () => {
+      window.knotApi!.antigravity.getStatus = vi.fn().mockResolvedValue({
+        sessionId: 'sess-1',
+        state: 'authentication_required',
+        pid: null,
+        cliConversationId: null,
+        workingDirectory: '/repo',
+        executionMode: 'default',
+        model: null,
+        effort: null,
+        lastStartedAt: null,
+        lastExitCode: null,
+        capabilities: {
+          installed: true,
+          executablePath: '/usr/local/bin/agy',
+          version: '1.5.14',
+          supportedModes: ['default'],
+          supportsStreaming: true,
+          supportsResumption: true,
+          readiness: 'auth_required',
+        },
+        currentTurnPending: false,
+      });
 
-    beforeEach(() => {
-      mockStatus = {
-        state: 'Stopped',
+      const dummyProj: Project = {
+        id: 'p-1',
+        name: 'Alpha',
+        repositoryPath: '/repo',
+        repositoryRemote: null,
+        trustPolicy: 'approval_required',
+        createdAt: '',
+        updatedAt: '',
+        archivedAt: null,
+      };
+      const dummySess: Session = {
+        id: 'sess-1',
+        projectId: 'p-1',
+        title: 'Session 1',
+        status: 'active',
+        createdAt: '',
+        updatedAt: '',
+        lastActivityAt: '',
+        startedAt: '',
+        endedAt: null,
+        metadata: null,
+      };
+
+      render(
+        <SystemStatusProvider discoverInitialSession={false}>
+          <AgentsSettingsSection
+            projects={[dummyProj]}
+            sessionsByProject={new Map([['p-1', [dummySess]]])}
+            selectedProject={dummyProj}
+            selectedSession={dummySess}
+            confirmBeforeStop={true}
+            onSelectSession={vi.fn()}
+            onNavigateConnections={vi.fn()}
+          />
+        </SystemStatusProvider>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText(/Sign in to Antigravity/i)).toBeInTheDocument();
+        expect(screen.getByText('agy')).toBeInTheDocument();
+      });
+    });
+
+    it('renders Desktop Commander errors cleanly inside ConnectionsSettingsSection', async () => {
+      window.knotApi!.getStatus = vi.fn().mockResolvedValue({
+        state: 'Error',
         connectionState: 'disconnected',
         connectionVerified: false,
         pid: null,
         startedAt: null,
-        stoppedAt: null,
-        exitCode: null,
-        errorMessage: null,
-      };
-
-      mockLogs = [];
-
-      window.knotApi = {
-        ...createMockKnotApi(),
-        getStatus: vi.fn().mockImplementation(() => Promise.resolve(mockStatus)),
-        getLogs: vi.fn().mockImplementation(() => Promise.resolve(mockLogs)),
-        clearLogs: vi.fn().mockResolvedValue(undefined),
-        onStatusChange: vi.fn().mockImplementation((cb) => {
-          statusCallback = cb;
-          return vi.fn();
-        }),
-        onLog: vi.fn().mockImplementation((cb) => {
-          logCallback = cb;
-          return vi.fn();
-        }),
-      };
-    });
-
-    it('renders initial Stopped state and triggers startDesktopCommander on click', async () => {
-      render(<ProcessManager />);
-
-      await waitFor(() => {
-        expect(screen.getByText('Desktop Commander Remote')).toBeInTheDocument();
+        stoppedAt: new Date().toISOString(),
+        exitCode: 1,
+        errorMessage: 'Child process exited prematurely with code 1',
       });
 
-      const startBtn = screen.getByTestId('start-btn');
-      expect(startBtn).toBeInTheDocument();
-      expect(startBtn).toHaveTextContent('Start Remote');
-
-      fireEvent.click(startBtn);
-
-      await waitFor(() => {
-        expect(window.knotApi?.startDesktopCommander).toHaveBeenCalledTimes(1);
-      });
-    });
-
-    it('updates UI when live status changes to Running and displays Stop button', async () => {
-      render(<ProcessManager />);
-
-      await waitFor(() => {
-        expect(screen.getByText('Desktop Commander Remote')).toBeInTheDocument();
-      });
-
-      // Simulate status change from backend
-      act(() => {
-        statusCallback({
-          state: 'Running',
-          connectionState: 'unverified',
-          connectionVerified: false,
-          pid: 9942,
-          startedAt: new Date().toISOString(),
-          stoppedAt: null,
-          exitCode: null,
-          errorMessage: null,
-        });
-      });
-
-      await waitFor(() => {
-        expect(screen.getByTestId('stop-btn')).toBeInTheDocument();
-        expect(screen.getByText('9942')).toBeInTheDocument();
-        expect(screen.getByTestId('connection-badge')).toHaveTextContent('Awaiting Connection');
-      });
-
-      // Simulate verified connection
-      act(() => {
-        statusCallback({
-          state: 'Running',
-          connectionState: 'connected',
-          connectionVerified: true,
-          pid: 9942,
-          startedAt: new Date().toISOString(),
-          stoppedAt: null,
-          exitCode: null,
-          errorMessage: null,
-        });
-      });
-
-      await waitFor(() => {
-        expect(screen.getByTestId('connection-badge')).toHaveTextContent('Remote Verified');
-      });
-
-      // Click Stop button - opens confirmation modal (P2 safety guardrail)
-      fireEvent.click(screen.getByTestId('stop-btn'));
-
-      await waitFor(() => {
-        expect(screen.getByTestId('confirm-stop-btn')).toBeInTheDocument();
-      });
-      fireEvent.click(screen.getByTestId('confirm-stop-btn'));
-
-      await waitFor(() => {
-        expect(window.knotApi?.stopDesktopCommander).toHaveBeenCalledTimes(1);
-      });
-    });
-
-    it('displays error banner when status has error', async () => {
-      render(<ProcessManager />);
-
-      await waitFor(() => {
-        expect(screen.getByText('Desktop Commander Remote')).toBeInTheDocument();
-      });
-
-      act(() => {
-        statusCallback({
-          state: 'Error',
-          connectionState: 'disconnected',
-          connectionVerified: false,
-          pid: null,
-          startedAt: null,
-          stoppedAt: new Date().toISOString(),
-          exitCode: 1,
-          errorMessage: 'Child process exited prematurely with code 1',
-        });
-      });
+      render(
+        <SystemStatusProvider discoverInitialSession={false}>
+          <ConnectionsSettingsSection
+            projects={[]}
+            sessionsByProject={new Map()}
+            selectedProject={null}
+            selectedSession={null}
+            confirmBeforeStop={true}
+            onSelectSession={vi.fn()}
+            onOpenAgents={vi.fn()}
+            onOpenDiagnostics={vi.fn()}
+          />
+        </SystemStatusProvider>
+      );
 
       await waitFor(() => {
         expect(screen.getByText('Child process exited prematurely with code 1')).toBeInTheDocument();
       });
     });
 
-    it('displays streaming logs and handles clearing logs', async () => {
-      render(<ProcessManager />);
+    it('renders real runtime info inside AboutSettingsSection without fabricated fields', async () => {
+      (window.knotApi as any).app = {
+        getInfo: vi.fn().mockResolvedValue({
+          name: 'Knot',
+          version: '1.0.0',
+          electronVersion: '40.0.0',
+          nodeVersion: '22.0.0',
+          chromeVersion: '134.0.0',
+          platform: 'linux',
+          arch: 'x64',
+          license: 'MIT',
+          repositoryUrl: 'https://github.com/axonel/knot',
+        }),
+      };
+
+      render(<AboutSettingsSection />);
 
       await waitFor(() => {
-        expect(screen.getByText('Desktop Commander Remote')).toBeInTheDocument();
-      });
-
-      const newLog: LogEntry = {
-        id: 'log-1',
-        timestamp: new Date().toISOString(),
-        level: 'stdout',
-        message: 'Device registration complete',
-      };
-
-      act(() => {
-        logCallback(newLog);
-      });
-
-      await waitFor(() => {
-        expect(screen.getByText('Device registration complete')).toBeInTheDocument();
-      });
-    });
-  });
-
-  describe('App Shell', () => {
-    it('renders the complete Knot application workspace', async () => {
-      render(<App />);
-
-      expect(screen.getAllByText('Knot').length).toBeGreaterThan(0);
-      expect(screen.getByText('Where AI agents work together.')).toBeInTheDocument();
-      expect(screen.getByText('Desktop Commander')).toBeInTheDocument();
-      expect(screen.getByText('axonel/knot')).toBeInTheDocument();
-    });
-  });
-
-  describe('Project & Session Management UI', () => {
-    describe('StatusPill', () => {
-      it('renders session status variants correctly', () => {
-        const { rerender } = render(<StatusPill status="active" type="session" />);
-        expect(screen.getByTestId('status-pill')).toHaveTextContent('Active');
-
-        rerender(<StatusPill status="paused" type="session" />);
-        expect(screen.getByTestId('status-pill')).toHaveTextContent('Paused');
-
-        rerender(<StatusPill status="completed" type="session" />);
-        expect(screen.getByTestId('status-pill')).toHaveTextContent('Completed');
-
-        rerender(<StatusPill status="archived" type="session" />);
-        expect(screen.getByTestId('status-pill')).toHaveTextContent('Archived');
-      });
-
-      it('renders task status variants correctly', () => {
-        const { rerender } = render(<StatusPill status="running" type="task" />);
-        expect(screen.getByTestId('status-pill')).toHaveTextContent('Running');
-
-        rerender(<StatusPill status="queued" type="task" />);
-        expect(screen.getByTestId('status-pill')).toHaveTextContent('Queued');
-
-        rerender(<StatusPill status="succeeded" type="task" />);
-        expect(screen.getByTestId('status-pill')).toHaveTextContent('Succeeded');
-
-        rerender(<StatusPill status="failed" type="task" />);
-        expect(screen.getByTestId('status-pill')).toHaveTextContent('Failed');
-      });
-    });
-
-    describe('ProjectList', () => {
-      const mockProjects: Project[] = [
-        {
-          id: 'proj-1',
-          name: 'Knot Main Repo',
-          repositoryPath: '/home/user/workspace/knot',
-          repositoryRemote: 'https://github.com/axonel/knot',
-          trustPolicy: 'approval_required',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          archivedAt: null,
-          sessionCount: 3,
-        },
-        {
-          id: 'proj-2',
-          name: 'Archived Demo',
-          repositoryPath: null,
-          repositoryRemote: null,
-          trustPolicy: 'approval_required',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          archivedAt: new Date().toISOString(),
-          sessionCount: 0,
-        },
-      ];
-
-      it('renders empty state when no projects exist', () => {
-        render(
-          <ProjectList
-            projects={[]}
-            isLoading={false}
-            onSelectProject={vi.fn()}
-            onRefresh={vi.fn()}
-          />
-        );
-
-        expect(screen.getByText('No projects found')).toBeInTheDocument();
-        expect(screen.getByText('Create First Project')).toBeInTheDocument();
-      });
-
-      it('renders active projects and triggers selection on click', () => {
-        const onSelect = vi.fn();
-        render(
-          <ProjectList
-            projects={mockProjects}
-            isLoading={false}
-            onSelectProject={onSelect}
-            onRefresh={vi.fn()}
-          />
-        );
-
-        expect(screen.getByText('Knot Main Repo')).toBeInTheDocument();
-        expect(screen.getByText('3 sessions')).toBeInTheDocument();
-        expect(screen.queryByText('Archived Demo')).not.toBeInTheDocument();
-
-        fireEvent.click(screen.getByText('Knot Main Repo'));
-        expect(onSelect).toHaveBeenCalledWith('proj-1');
-      });
-
-      it('opens New Project modal and creates a project', async () => {
-        const onRefresh = vi.fn();
-        render(
-          <ProjectList
-            projects={[]}
-            isLoading={false}
-            onSelectProject={vi.fn()}
-            onRefresh={onRefresh}
-          />
-        );
-
-        fireEvent.click(screen.getByTestId('new-project-btn'));
-        expect(screen.getByPlaceholderText('e.g. knot or my-project')).toBeInTheDocument();
-
-        fireEvent.change(screen.getByPlaceholderText('e.g. knot or my-project'), {
-          target: { value: 'New Test Project' },
-        });
-
-        fireEvent.click(screen.getByText('Create Project'));
-
-        await waitFor(() => {
-          expect(window.knotApi?.projects.create).toHaveBeenCalledWith(
-            expect.objectContaining({ name: 'New Test Project' })
-          );
-          expect(onRefresh).toHaveBeenCalled();
-        });
-      });
-    });
-
-    describe('ProjectDetail', () => {
-      const mockProject: Project = {
-        id: 'proj-1',
-        name: 'Knot Main Repo',
-        repositoryPath: '/home/user/workspace/knot',
-        repositoryRemote: 'https://github.com/axonel/knot',
-        trustPolicy: 'approval_required',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        archivedAt: null,
-        sessionCount: 1,
-      };
-
-      const mockSessions: Session[] = [
-        {
-          id: 'sess-1',
-          projectId: 'proj-1',
-          title: 'Initial Development',
-          status: 'active',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          lastActivityAt: new Date().toISOString(),
-          startedAt: new Date().toISOString(),
-          endedAt: null,
-          metadata: null,
-        },
-      ];
-
-      it('renders project metadata, sessions, and triggers status change', async () => {
-        (window.knotApi!.sessions.list as any).mockResolvedValue(mockSessions);
-
-        render(
-          <ProjectDetail
-            project={mockProject}
-            onBack={vi.fn()}
-            onSelectSession={vi.fn()}
-            onProjectUpdated={vi.fn()}
-          />
-        );
-
-        await waitFor(() => {
-          expect(screen.getByText('Initial Development')).toBeInTheDocument();
-        });
-
-        const pauseBtn = screen.getByText('Pause');
-        fireEvent.click(pauseBtn);
-
-        await waitFor(() => {
-          expect(window.knotApi?.sessions.updateStatus).toHaveBeenCalledWith('sess-1', 'paused');
-        });
-      });
-    });
-
-    describe('SessionDetail', () => {
-      const mockSession: Session = {
-        id: 'sess-1',
-        projectId: 'proj-1',
-        title: 'Session Alpha',
-        status: 'active',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        lastActivityAt: new Date().toISOString(),
-        startedAt: new Date().toISOString(),
-        endedAt: null,
-        metadata: null,
-      };
-
-      it('renders session details and appends message', async () => {
-        (window.knotApi!.sessions.get as any).mockResolvedValue(mockSession);
-        (window.knotApi!.messages.list as any).mockResolvedValue([]);
-        (window.knotApi!.tasks.list as any).mockResolvedValue([]);
-        (window.knotApi!.events.list as any).mockResolvedValue([]);
-
-        render(
-          <SessionDetail
-            sessionId="sess-1"
-            onBack={vi.fn()}
-            onSessionUpdated={vi.fn()}
-          />
-        );
-
-        await waitFor(() => {
-          expect(screen.getByText('Session Alpha')).toBeInTheDocument();
-        });
-
-        const textarea = screen.getByPlaceholderText('Type message content or notes here...');
-        fireEvent.change(textarea, { target: { value: 'Testing message appending' } });
-
-        const sendBtn = screen.getByText('Send Message');
-        fireEvent.click(sendBtn);
-
-        await waitFor(() => {
-          expect(window.knotApi?.messages.append).toHaveBeenCalledWith(
-            expect.objectContaining({
-              sessionId: 'sess-1',
-              contentMarkdown: 'Testing message appending',
-            })
-          );
-        });
-      });
-    });
-  });
-
-  describe('ChatGPT Bridge UI Components', () => {
-    describe('ConnectionStatusCard', () => {
-      const mockStatus: BridgeStatusInfo = {
-        workspaceInitialized: true,
-        bridgeRoot: '/home/user/.config/knot/bridge/v1',
-        desktopCommanderRunning: true,
-        mcpPermissionConfigured: true,
-        handshakeState: 'workspace_ready',
-        activeProjectId: 'proj-1',
-        activeSessionId: 'sess-1',
-        lastInboundMessage: null,
-        lastOutboundMessage: null,
-        lastVerifiedAt: '2026-11-24T10:00:00.000Z',
-        sessionPaths: {
-          projectDir: '/mock/projects/proj-1',
-          sessionDir: '/mock/projects/proj-1/sessions/sess-1',
-          inboxDir: '/mock/projects/proj-1/sessions/sess-1/inbox/chatgpt',
-          processedDir: '/mock/projects/proj-1/sessions/sess-1/processed/chatgpt',
-          rejectedDir: '/mock/projects/proj-1/sessions/sess-1/rejected/chatgpt',
-          outboxDir: '/mock/projects/proj-1/sessions/sess-1/outbox/knot',
-          conversationFile: '/mock/projects/proj-1/sessions/sess-1/conversation.md',
-        },
-      };
-
-      it('renders bridge root and status badges correctly', () => {
-        render(
-          <ConnectionStatusCard
-            status={mockStatus}
-            selectedProjectId="proj-1"
-            selectedSessionId="sess-1"
-            onOpenTestModal={vi.fn()}
-            onInitWorkspace={vi.fn()}
-          />
-        );
-
-        expect(screen.getByText('ChatGPT Filesystem Bridge')).toBeInTheDocument();
-        expect(screen.getByText('Ready for Test')).toBeInTheDocument();
-        expect(screen.getByText('/home/user/.config/knot/bridge/v1')).toBeInTheDocument();
-        expect(screen.getByText('Process Active')).toBeInTheDocument();
-        expect(screen.getByText('Test Connection')).toBeInTheDocument();
-      });
-
-      it('triggers onOpenTestModal when Test Connection button is clicked', () => {
-        const handleOpenTest = vi.fn();
-        render(
-          <ConnectionStatusCard
-            status={mockStatus}
-            selectedProjectId="proj-1"
-            selectedSessionId="sess-1"
-            onOpenTestModal={handleOpenTest}
-            onInitWorkspace={vi.fn()}
-          />
-        );
-
-        const testBtn = screen.getByText('Test Connection');
-        fireEvent.click(testBtn);
-        expect(handleOpenTest).toHaveBeenCalledTimes(1);
-      });
-    });
-
-    describe('HandshakeModal', () => {
-      it('renders modal with step guidance and challenge details', () => {
-        const mockChallenge = {
-          id: 'chal-1',
-          challengeId: 'knot-challenge-98765432',
-          projectId: 'proj-1',
-          sessionId: 'sess-1',
-          outboxFilePath: '/mock/outbox/handshake.md',
-          inboxExpectedFilePath: '/mock/inbox/handshake.md',
-          instructions: 'Use Desktop Commander to read outbox and reply to inbox.',
-          expiresAt: new Date(Date.now() + 600000).toISOString(),
-          status: 'pending' as const,
-        };
-
-        render(
-          <HandshakeModal
-            isOpen={true}
-            onClose={vi.fn()}
-            projectId="proj-1"
-            sessionId="sess-1"
-            activeChallenge={mockChallenge}
-            handshakeState="awaiting_response"
-            onStartTest={vi.fn()}
-          />
-        );
-
-        expect(screen.getByText('Verify ChatGPT Bridge Connection')).toBeInTheDocument();
-        expect(screen.getByText('Awaiting ChatGPT Response...')).toBeInTheDocument();
-        expect(screen.getByText('knot-challenge-98765432')).toBeInTheDocument();
-        expect(screen.getByText(/Use Desktop Commander to read outbox/)).toBeInTheDocument();
-      });
-    });
-
-    describe('BridgeMessagesPanel', () => {
-      const mockMessages: Message[] = [
-        {
-          id: 'msg-1',
-          sessionId: 'sess-1',
-          sequence: 1,
-          sender: 'knot',
-          recipient: 'chatgpt',
-          messageType: 'text',
-          contentMarkdown: 'Task for ChatGPT: review parser implementation.',
-          correlationId: null,
-          createdAt: new Date().toISOString(),
-        },
-        {
-          id: 'msg-2',
-          sessionId: 'sess-1',
-          sequence: 2,
-          sender: 'chatgpt',
-          recipient: 'knot',
-          messageType: 'text',
-          contentMarkdown: 'Parser review complete. All syntax checks passed.',
-          correlationId: null,
-          createdAt: new Date().toISOString(),
-        },
-      ];
-
-      it('renders messages and handles tab switching and outbound send', async () => {
-        const handleRefresh = vi.fn();
-        render(
-          <BridgeMessagesPanel
-            projectId="proj-1"
-            sessionId="sess-1"
-            messages={mockMessages}
-            onRefresh={handleRefresh}
-            recentBridgeEvents={[]}
-          />
-        );
-
-        expect(screen.getByText('Bridge Message Stream')).toBeInTheDocument();
-        expect(screen.getByText('Task for ChatGPT: review parser implementation.')).toBeInTheDocument();
-        expect(screen.getByText('Parser review complete. All syntax checks passed.')).toBeInTheDocument();
-
-        // Type and send an outbound message
-        const textarea = screen.getByPlaceholderText('Type your markdown instruction or task for ChatGPT...');
-        fireEvent.change(textarea, { target: { value: 'New task for ChatGPT' } });
-
-        const sendBtn = screen.getByText('Send to Outbox');
-        fireEvent.click(sendBtn);
-
-        await waitFor(() => {
-          expect(window.knotApi?.bridge.sendMessage).toHaveBeenCalledWith(
-            'proj-1',
-            'sess-1',
-            'New task for ChatGPT'
-          );
-          expect(handleRefresh).toHaveBeenCalled();
-        });
-      });
-    });
-  });
-
-  describe('Google Antigravity UI Components', () => {
-    describe('AgentStatusCard', () => {
-      const mockStatus: AntigravityStatus = {
-        sessionId: 'sess-1',
-        state: 'ready',
-        pid: 24680,
-        cliConversationId: 'conv-knot-001',
-        workingDirectory: '/home/user/my-repo',
-        executionMode: 'auto',
-        model: 'gemini-3.8-flash',
-        effort: 'high',
-        lastStartedAt: new Date().toISOString(),
-        lastExitCode: null,
-        capabilities: {
-          installed: true,
-          executablePath: '/usr/local/bin/agy',
-          version: '1.5.14',
-          supportedModes: ['default', 'accept-edits', 'auto', 'plan'],
-          supportsStreaming: true,
-          supportsResumption: true,
-          readiness: 'ready',
-        },
-        currentTurnPending: false,
-        lastResult: null,
-      };
-
-      it('renders capabilities, ready status, PID, and controls', () => {
-        const handleStart = vi.fn();
-        const handleStop = vi.fn();
-
-        render(
-          <AgentStatusCard
-            status={mockStatus}
-            onStart={handleStart}
-            onStop={handleStop}
-            onInterrupt={vi.fn()}
-            onResume={vi.fn()}
-            onModeChange={vi.fn()}
-            selectedMode="auto"
-          />
-        );
-
-        expect(screen.getByText('Google Antigravity Agent')).toBeInTheDocument();
-        expect(screen.getByText(/agy v1\.5\.14/)).toBeInTheDocument();
-        expect(screen.getByTestId('antigravity-status-badge')).toHaveTextContent('Running');
-        expect(screen.queryByText('Stopped')).not.toBeInTheDocument();
-        expect(screen.getByText(/conv-knot-001/)).toBeInTheDocument();
-        expect(screen.getByText(/PID: 24680/)).toBeInTheDocument();
-
-        const stopBtn = screen.getByTitle('Stop persistent process');
-        fireEvent.click(stopBtn);
-        expect(handleStop).toHaveBeenCalled();
-      });
-
-      it('renders authentication banner when auth is required', () => {
-        const authStatus: AntigravityStatus = {
-          ...mockStatus,
-          state: 'authentication_required',
-          capabilities: {
-            ...mockStatus.capabilities,
-            readiness: 'auth_required',
-          },
-        };
-
-        render(
-          <AgentStatusCard
-            status={authStatus}
-            onStart={vi.fn()}
-            onStop={vi.fn()}
-            onInterrupt={vi.fn()}
-            onResume={vi.fn()}
-            onModeChange={vi.fn()}
-            selectedMode="default"
-          />
-        );
-
-        expect(screen.getByText(/Google Antigravity authentication is required/)).toBeInTheDocument();
-        expect(screen.getByText('agy')).toBeInTheDocument();
-      });
-    });
-
-    describe('ConversationTimeline', () => {
-      const mockMessages: Message[] = [
-        {
-          id: 'm-1',
-          sessionId: 's-1',
-          sequence: 1,
-          sender: 'user',
-          recipient: 'antigravity',
-          messageType: 'text',
-          contentMarkdown: 'Run the test suite and verify coverage.',
-          correlationId: null,
-          createdAt: new Date().toISOString(),
-        },
-        {
-          id: 'm-2',
-          sessionId: 's-1',
-          sequence: 2,
-          sender: 'antigravity',
-          recipient: 'chatgpt',
-          messageType: 'text',
-          contentMarkdown: 'All 15 tests passed with 100% code coverage.',
-          correlationId: null,
-          createdAt: new Date().toISOString(),
-        },
-      ];
-
-      it('renders messages, sender badges, and active streaming indicator', () => {
-        render(
-          <ConversationTimeline
-            messages={mockMessages}
-            streamingText="Generating test report..."
-            activeTools={[
-              {
-                tool: {
-                  name: 'run_command',
-                  parameters: { CommandLine: 'npm test' },
-                  status: 'done',
-                },
-                stepIndex: 1,
-              },
-            ]}
-            isThinking={true}
-          />
-        );
-
-        expect(screen.getByText('Run the test suite and verify coverage.')).toBeInTheDocument();
-        expect(screen.getByText('All 15 tests passed with 100% code coverage.')).toBeInTheDocument();
-        expect(screen.getByText('run_command')).toBeInTheDocument();
-        expect(screen.getByText('completed')).toBeInTheDocument();
-        expect(screen.getByText('Antigravity (Streaming)')).toBeInTheDocument();
-        expect(screen.getByText(/Generating test report.../)).toBeInTheDocument();
-      });
-    });
-
-    describe('Composer', () => {
-      it('triggers onSendMessage on submit click and Enter key', () => {
-        const handleSend = vi.fn();
-        const handleInterrupt = vi.fn();
-
-        render(
-          <Composer
-            onSendMessage={handleSend}
-            onInterrupt={handleInterrupt}
-            isThinking={false}
-            workingDirectory="/path/to/project"
-          />
-        );
-
-        const textarea = screen.getByPlaceholderText(/Send instruction to Antigravity/);
-        fireEvent.change(textarea, { target: { value: 'Inspect code quality' } });
-
-        const sendBtn = screen.getByTitle('Send prompt');
-        fireEvent.click(sendBtn);
-
-        expect(handleSend).toHaveBeenCalledWith('Inspect code quality');
-      });
-
-      it('shows interrupt button when thinking', () => {
-        const handleInterrupt = vi.fn();
-        render(
-          <Composer
-            onSendMessage={vi.fn()}
-            onInterrupt={handleInterrupt}
-            isThinking={true}
-            workingDirectory="/path/to/project"
-          />
-        );
-
-        const interruptBtn = screen.getByTitle('Interrupt agent execution');
-        fireEvent.click(interruptBtn);
-        expect(handleInterrupt).toHaveBeenCalled();
+        const about = screen.getByTestId('settings-section-about');
+        expect(about).toHaveTextContent('Knot');
+        expect(about).toHaveTextContent('v1.0.0');
+        expect(about).toHaveTextContent('MIT');
+        expect(about).toHaveTextContent('Electron 40.0.0');
       });
     });
   });
 
   describe('Prompt 07 Multi-Project Collaboration Workspace', () => {
-    beforeEach(() => {
-      window.knotApi = createMockKnotApi();
-    });
-
     const dummyProject: Project = {
       id: 'p-orch-1',
       name: 'Alpha Project',
@@ -1146,39 +748,9 @@ describe('UI and Branding Components', () => {
       metadata: null,
     };
 
-    describe('DirectoryAccessDiagnostic', () => {
-      it('renders bridge and repository access chips with allowedDirectories copy button', () => {
-        const dummyBridgeStatus: BridgeStatusInfo = {
-          workspaceInitialized: true,
-          bridgeRoot: '/mock/bridge/v1',
-          desktopCommanderRunning: true,
-          mcpPermissionConfigured: true,
-          handshakeState: 'verified',
-          activeProjectId: dummyProject.id,
-          activeSessionId: dummySession.id,
-          lastInboundMessage: null,
-          lastOutboundMessage: null,
-        };
-
-        render(
-          <DirectoryAccessDiagnostic
-            project={dummyProject}
-            bridgeStatus={dummyBridgeStatus}
-          />
-        );
-
-        expect(screen.getByText('Desktop Commander Access Diagnostic')).toBeInTheDocument();
-        expect(screen.getByText('Bridge Directory')).toBeInTheDocument();
-        expect(screen.getByText('Project Repository')).toBeInTheDocument();
-        expect(screen.getByText('Accessible')).toBeInTheDocument();
-        expect(screen.getByText('Configured')).toBeInTheDocument();
-        expect(screen.getByText('Copy allowedDirectories')).toBeInTheDocument();
-      });
-    });
-
-    describe('SharedConversationPanel', () => {
-      it('renders conversation messages with role badges and action buttons', async () => {
-        window.knotApi!.messages.list = vi.fn().mockResolvedValue([
+    describe('ConversationStream', () => {
+      it('renders conversation messages and inline activity events chronologically', () => {
+        const messages: Message[] = [
           {
             id: 'm-1',
             sessionId: dummySession.id,
@@ -1187,7 +759,8 @@ describe('UI and Branding Components', () => {
             recipient: 'knot',
             messageType: 'text',
             contentMarkdown: 'Let us plan the auth migration.',
-            createdAt: new Date().toISOString(),
+            correlationId: null,
+            createdAt: '2026-01-01T10:00:00Z',
           },
           {
             id: 'm-2',
@@ -1197,62 +770,58 @@ describe('UI and Branding Components', () => {
             recipient: 'chatgpt',
             messageType: 'text',
             contentMarkdown: 'Executed migration tasks successfully.',
-            createdAt: new Date().toISOString(),
+            correlationId: null,
+            createdAt: '2026-01-01T10:02:00Z',
           },
-        ]);
+        ];
 
-        render(
-          <SharedConversationPanel
-            project={dummyProject}
-            session={dummySession}
-            sessionPaths={{
-              projectDir: '/p',
-              sessionDir: '/s',
-              inboxDir: '/in',
-              processedDir: '/proc',
-              rejectedDir: '/rej',
-              outboxDir: '/out',
-              conversationFile: '/conv.md',
-            }}
-          />
-        );
-
-        await waitFor(() => {
-          expect(screen.getByText('Auth Orchestration')).toBeInTheDocument();
-          expect(screen.getByText(/Let us plan the auth migration/)).toBeInTheDocument();
-          expect(screen.getByText(/Executed migration tasks successfully/)).toBeInTheDocument();
-          expect(screen.getByText(/ChatGPT \(Orchestrator\)/)).toBeInTheDocument();
-          expect(screen.getByText(/Antigravity \(Executor\)/)).toBeInTheDocument();
-        });
-      });
-    });
-
-    describe('ChatGptActivityPanel', () => {
-      it('renders chronological activities with category filter chips', async () => {
-        window.knotApi!.events.list = vi.fn().mockResolvedValue([
+        const events = [
           {
             id: 'e-1',
             sessionId: dummySession.id,
+            projectId: dummyProject.id,
             taskId: null,
+            correlationId: null,
             eventType: 'chatgpt_activity',
             actor: 'chatgpt',
+            source: 'bridge',
+            provenance: 'chatgpt_reported' as const,
+            title: 'ChatGPT activity reported',
+            severity: 'info' as const,
             data: {
               category: 'repo_inspection',
               reference: 'src/main/auth.ts',
               summary: 'Inspected token validation logic',
             },
-            createdAt: new Date().toISOString(),
+            timestamp: '2026-01-01T10:01:00Z',
+            createdAt: '2026-01-01T10:01:00Z',
           },
-        ]);
+        ];
 
-        render(<ChatGptActivityPanel session={dummySession} />);
+        render(
+          <ConversationStream
+            project={dummyProject}
+            session={dummySession}
+            messages={messages}
+            events={events}
+            tasks={[]}
+            streamEvents={[]}
+            onApproveTask={vi.fn()}
+            onRejectTask={vi.fn()}
+            onRetryTask={vi.fn()}
+            onInspectChanges={vi.fn()}
+            onCreateProject={vi.fn()}
+            onCreateSession={vi.fn()}
+          />
+        );
 
-        await waitFor(() => {
-          expect(screen.getByText('ChatGPT-Reported Activity')).toBeInTheDocument();
-          expect(screen.getByText('Repo Inspection')).toBeInTheDocument();
-          expect(screen.getByText('src/main/auth.ts')).toBeInTheDocument();
-          expect(screen.getByText('Inspected token validation logic')).toBeInTheDocument();
-        });
+        expect(screen.getByText('Auth Orchestration')).toBeInTheDocument();
+        expect(screen.getByText(/Let us plan the auth migration/)).toBeInTheDocument();
+        expect(screen.getByText(/Executed migration tasks successfully/)).toBeInTheDocument();
+        expect(screen.getByText('ChatGPT')).toBeInTheDocument();
+        expect(screen.getByText('Antigravity')).toBeInTheDocument();
+        expect(screen.getByText('Inspected token validation logic')).toBeInTheDocument();
+        expect(screen.getByText('src/main/auth.ts')).toBeInTheDocument();
       });
     });
 
@@ -1285,26 +854,27 @@ describe('UI and Branding Components', () => {
     });
 
     describe('CollaborationWorkspace', () => {
-      it('renders the 3-panel workspace layout with toolbar buttons', async () => {
+      it('renders the unified Phase 5 workspace layout with collapsible inspector', async () => {
         window.knotApi!.projects.list = vi.fn().mockResolvedValue([dummyProject]);
         window.knotApi!.sessions.list = vi.fn().mockResolvedValue([dummySession]);
 
         render(<CollaborationWorkspace />);
 
         await waitFor(() => {
-          expect(screen.getByText('Multi-Agent Workspace')).toBeInTheDocument();
-          expect(screen.getAllByText('Alpha Project')[0]).toBeInTheDocument();
-          expect(screen.getByText('Activity')).toBeInTheDocument();
-          expect(screen.getByText('Execution')).toBeInTheDocument();
-          expect(screen.getByTestId('workspace-utilities-btn')).toBeInTheDocument();
+          expect(screen.getByTestId('unified-app-shell')).toBeInTheDocument();
+          expect(screen.getAllByText('Alpha Project').length).toBeGreaterThan(0);
+          expect(screen.getByTestId('conversation-stream')).toBeInTheDocument();
+          expect(screen.getByTestId('unified-composer')).toBeInTheDocument();
+          expect(screen.getByTestId('toggle-inspector-btn')).toBeInTheDocument();
         });
 
-        fireEvent.click(screen.getByTestId('workspace-utilities-btn'));
-        expect(screen.getByText('Diagnostic')).toBeInTheDocument();
+        fireEvent.click(screen.getByTestId('toggle-inspector-btn'));
+        expect(screen.getByTestId('execution-inspector')).toBeInTheDocument();
+        expect(screen.getByTestId('inspector-tab-tasks')).toBeInTheDocument();
+        expect(screen.getByTestId('inspector-tab-changes')).toBeInTheDocument();
+        expect(screen.getByTestId('inspector-tab-context')).toBeInTheDocument();
+        expect(screen.getByTestId('inspector-tab-activity')).toBeInTheDocument();
       });
     });
   });
 });
-
-
-

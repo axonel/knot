@@ -10,6 +10,7 @@ describe('Packaged Preload CommonJS & Sandboxed BrowserWindow Regression Gate', 
   const preloadCjsPath = path.join(projectRoot, 'dist', 'preload', 'index.cjs');
   const mainBundlePath = path.join(projectRoot, 'dist', 'main', 'index.js');
   const mainSourcePath = path.join(projectRoot, 'src', 'main', 'index.ts');
+  const windowSourcePath = path.join(projectRoot, 'src', 'main', 'window.ts');
 
   beforeAll(() => {
     if (!fs.existsSync(preloadCjsPath)) {
@@ -32,15 +33,17 @@ describe('Packaged Preload CommonJS & Sandboxed BrowserWindow Regression Gate', 
 
   it('configures main process BrowserWindow to point to index.cjs with strict sandboxing', () => {
     const mainSource = fs.readFileSync(mainSourcePath, 'utf-8');
+    const windowSource = fs.readFileSync(windowSourcePath, 'utf-8');
+    const combinedMainSource = `${mainSource}\n${windowSource}`;
 
     // Points to index.cjs
-    expect(mainSource).toContain("preload/index.cjs");
-    expect(mainSource).not.toContain("preload/index.js");
+    expect(windowSource).toContain('preload/index.cjs');
+    expect(combinedMainSource).not.toContain('preload/index.js');
 
     // Strictly enforces sandboxing and isolation
-    expect(mainSource).toContain('sandbox: true');
-    expect(mainSource).toContain('contextIsolation: true');
-    expect(mainSource).toContain('nodeIntegration: false');
+    expect(windowSource).toContain('sandbox: true');
+    expect(windowSource).toContain('contextIsolation: true');
+    expect(windowSource).toContain('nodeIntegration: false');
 
     // Production compiled main bundle check
     if (fs.existsSync(mainBundlePath)) {

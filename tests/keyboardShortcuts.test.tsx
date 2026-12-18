@@ -199,6 +199,18 @@ function createMockKnotApi(tasksOverride: Task[] = []) {
       getRevisions: vi.fn().mockResolvedValue([]),
       getRevision: vi.fn(),
     },
+    git: {
+      getRepoStatus: vi.fn().mockResolvedValue(null),
+      getTaskDiff: vi.fn().mockResolvedValue(null),
+      getFileDiff: vi.fn().mockResolvedValue(null),
+    },
+    reliability: {
+      getDiagnostics: vi.fn().mockResolvedValue({}),
+      reconcile: vi.fn().mockResolvedValue({}),
+    },
+    security: {
+      getDiagnostics: vi.fn().mockResolvedValue({}),
+    },
   };
 }
 
@@ -206,6 +218,7 @@ describe('P1 Desktop Workspace Keyboard Ergonomics', () => {
   let mockApi: ReturnType<typeof createMockKnotApi>;
 
   beforeEach(() => {
+    window.localStorage.clear();
     mockApi = createMockKnotApi();
     (window as any).knotApi = mockApi;
     Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 1440 });
@@ -216,99 +229,101 @@ describe('P1 Desktop Workspace Keyboard Ergonomics', () => {
     vi.clearAllMocks();
   });
 
-  it('1. Switches workspace view between Conversation (1), Context Vault (2), and Timeline (3)', async () => {
+  it('1. Switches Execution Inspector tabs via Ctrl+1 (Tasks), Ctrl+2 (Changes), Ctrl+3 (Context), and Ctrl+4 (Activity)', async () => {
     render(<CollaborationWorkspace />);
 
     await waitFor(() => {
-      expect(screen.getByText('Multi-Agent Workspace')).toBeInTheDocument();
-      expect(screen.getByText('Conversation')).toBeInTheDocument();
+      expect(screen.getByTestId('conversation-stream')).toBeInTheDocument();
+      expect(screen.queryByTestId('execution-inspector')).not.toBeInTheDocument();
     });
 
-    // Press '2' to switch to Context Vault
+    // Press Ctrl+3 to open Context Vault tab in Inspector
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '3', ctrlKey: true, bubbles: true }));
     });
 
     await waitFor(() => {
+      expect(screen.getByTestId('execution-inspector')).toBeInTheDocument();
       expect(screen.getByPlaceholderText('Search documents...')).toBeInTheDocument();
     });
 
-    // Press '3' to switch to Timeline
+    // Press Ctrl+4 to switch to Activity / Timeline tab
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '4', ctrlKey: true, bubbles: true }));
     });
 
     await waitFor(() => {
       expect(screen.getByPlaceholderText('Search events, tools, commits...')).toBeInTheDocument();
     });
 
-    // Press '1' to switch back to Conversation
+    // Press Ctrl+2 to switch to Changes tab
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', ctrlKey: true, bubbles: true }));
     });
 
     await waitFor(() => {
-      expect(screen.queryByPlaceholderText('Search documents...')).not.toBeInTheDocument();
-      expect(screen.queryByPlaceholderText('Search events, tools, commits...')).not.toBeInTheDocument();
-      expect(screen.getByText('Conversation')).toBeInTheDocument();
+      expect(screen.getByTestId('git-changes-inspector')).toBeInTheDocument();
+    });
+
+    // Press Ctrl+1 to switch to Tasks tab
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', ctrlKey: true, bubbles: true }));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('Antigravity Execution')).toBeInTheDocument();
     });
   });
 
-  it('2. Toggles ChatGPT Planner / Activity panel via Ctrl+B', async () => {
+  it('2. Toggles sidebar via Ctrl+B and inspector via Ctrl+I', async () => {
     render(<CollaborationWorkspace />);
 
     await waitFor(() => {
-      expect(screen.getByText('ChatGPT-Reported Activity')).toBeInTheDocument();
+      expect(screen.getByTestId('unified-sidebar')).toBeInTheDocument();
+      expect(screen.queryByTestId('execution-inspector')).not.toBeInTheDocument();
     });
 
-    const activityHeading = screen.getByText('ChatGPT-Reported Activity');
-    const activityContainer = activityHeading.closest('.h-full.transition-all');
-    expect(activityContainer).toHaveClass('opacity-100');
-
-    // Press Ctrl+B to collapse Activity panel
+    // Press Ctrl+B to collapse Sidebar
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true }));
     });
+    expect(screen.queryByTestId('unified-sidebar')).not.toBeInTheDocument();
 
-    expect(activityContainer).toHaveClass('opacity-0');
-
-    // Press Ctrl+B again to restore Activity panel
+    // Press Ctrl+B again to restore Sidebar
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'B', ctrlKey: true, bubbles: true }));
     });
+    expect(screen.getByTestId('unified-sidebar')).toBeInTheDocument();
 
-    expect(activityContainer).toHaveClass('opacity-100');
+    // Press Ctrl+I to open Execution Inspector
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'i', ctrlKey: true, bubbles: true }));
+    });
+    expect(screen.getByTestId('execution-inspector')).toBeInTheDocument();
   });
 
-  it('3. Respects hierarchical Esc dismissal priority (modals before drawers)', async () => {
-    // Render in compact mode so drawers exist
-    Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 960 });
+  it('3. Respects hierarchical Esc dismissal priority (modals before inspector)', async () => {
     render(<CollaborationWorkspace />);
 
     await waitFor(() => {
-      expect(screen.getByTitle('Toggle ChatGPT Planner / Activity')).toBeInTheDocument();
+      expect(screen.getByTestId('toggle-inspector-btn')).toBeInTheDocument();
     });
 
-    // Open Activity drawer
-    const activityBtn = screen.getByTitle('Toggle ChatGPT Planner / Activity');
-    fireEvent.click(activityBtn);
+    // Open Execution Inspector
+    fireEvent.click(screen.getByTestId('toggle-inspector-btn'));
+    expect(screen.getByTestId('execution-inspector')).toBeInTheDocument();
 
-    const activityDrawer = screen.getByText('ChatGPT Planner / Activity').closest('.absolute');
-    expect(activityDrawer).toHaveClass('translate-x-0');
-
-    // Open Utilities menu then open Reliability modal while drawer is open
-    const utilitiesBtn = screen.getByTestId('workspace-utilities-btn');
-    fireEvent.click(utilitiesBtn);
-
-    const reliabilityBtn = screen.getByTitle('Runtime Reliability & Recovery Diagnostics');
-    fireEvent.click(reliabilityBtn);
+    // Open Keyboard Shortcuts modal via ? while Inspector is open
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true }));
+    });
 
     await waitFor(() => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
-      expect(screen.getByText(/Runtime Reliability & State Reconciliation/i)).toBeInTheDocument();
+      expect(screen.getByText('Keyboard Shortcuts Reference')).toBeInTheDocument();
     });
 
-    // First Esc must close the Reliability modal, NOT the drawer
+    // First Esc must close the modal, NOT the Inspector
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     });
@@ -316,42 +331,33 @@ describe('P1 Desktop Workspace Keyboard Ergonomics', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+    expect(screen.getByTestId('execution-inspector')).toBeInTheDocument();
 
-    // Drawer should STILL be open
-    expect(activityDrawer).toHaveClass('translate-x-0');
-
-    // Second Esc closes the drawer
+    // Second Esc closes the open Inspector
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     });
-
-    expect(activityDrawer).toHaveClass('-translate-x-full');
+    expect(screen.queryByTestId('execution-inspector')).not.toBeInTheDocument();
   });
 
   it('4. Suppresses shortcuts when typing inside input or textarea elements', async () => {
     render(<CollaborationWorkspace />);
 
-    await waitFor(() => {
-      expect(screen.getByPlaceholderText('Search activities...')).toBeInTheDocument();
-    });
-
-    const searchInput = screen.getByPlaceholderText('Search activities...');
-    searchInput.focus();
+    const composerInput = await screen.findByTestId('composer-input');
+    composerInput.focus();
 
     // Verify isEditableTarget helper
-    expect(isEditableTarget(searchInput)).toBe(true);
+    expect(isEditableTarget(composerInput)).toBe(true);
 
-    // Typing '2' inside input should NOT switch to Context Vault
+    // Pressing Ctrl+3 inside editable input should NOT open Inspector Context Vault
     act(() => {
-      searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+      composerInput.dispatchEvent(new KeyboardEvent('keydown', { key: '3', ctrlKey: true, bubbles: true }));
     });
-
-    // Conversation view should remain active
-    expect(screen.queryByPlaceholderText('Search documents...')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('execution-inspector')).not.toBeInTheDocument();
 
     // Ctrl+Enter inside input should NOT trigger task approval
     act(() => {
-      searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+      composerInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
     });
 
     expect(mockApi.orchestration.approveTask).not.toHaveBeenCalled();
@@ -361,7 +367,7 @@ describe('P1 Desktop Workspace Keyboard Ergonomics', () => {
     render(<CollaborationWorkspace />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('workspace-utilities-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('unified-app-shell')).toBeInTheDocument();
     });
 
     // Press '?' to open modal
@@ -373,7 +379,7 @@ describe('P1 Desktop Workspace Keyboard Ergonomics', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
       expect(screen.getByText('Keyboard Shortcuts Reference')).toBeInTheDocument();
       expect(screen.getByText(/Approve & dispatch selected task/i)).toBeInTheDocument();
-      expect(screen.getByText(/Toggle ChatGPT Activity/i)).toBeInTheDocument();
+      expect(screen.getByText(/Toggle Execution Inspector/i)).toBeInTheDocument();
     });
 
     // Press 'Escape' to close modal
@@ -390,7 +396,7 @@ describe('P1 Desktop Workspace Keyboard Ergonomics', () => {
     render(<CollaborationWorkspace />);
 
     await waitFor(() => {
-      expect(screen.getByText('Requires Approval')).toBeInTheDocument();
+      expect(screen.getByTestId('inline-approval-task-awaiting-1')).toBeInTheDocument();
     });
 
     // Press Ctrl+Enter
@@ -402,7 +408,6 @@ describe('P1 Desktop Workspace Keyboard Ergonomics', () => {
   });
 
   it('7. Does NOT approve tasks that are already approved or running', async () => {
-    // Configure mock with only a running task and no awaiting_approval task
     const runningOnlyTasks: Task[] = [
       {
         id: 'task-running-only',
@@ -429,7 +434,7 @@ describe('P1 Desktop Workspace Keyboard Ergonomics', () => {
     render(<CollaborationWorkspace />);
 
     await waitFor(() => {
-      expect(screen.getByText('Active Task')).toBeInTheDocument();
+      expect(screen.getByTestId('statusbar-execution')).toHaveTextContent('1 active task');
     });
 
     // Press Ctrl+Enter
@@ -445,7 +450,7 @@ describe('P1 Desktop Workspace Keyboard Ergonomics', () => {
     render(<CollaborationWorkspace />);
 
     await waitFor(() => {
-      expect(screen.getByText('Requires Approval')).toBeInTheDocument();
+      expect(screen.getByTestId('inline-approval-task-awaiting-1')).toBeInTheDocument();
     });
 
     // Fire keydown with repeat: true
@@ -456,21 +461,17 @@ describe('P1 Desktop Workspace Keyboard Ergonomics', () => {
     expect(mockApi.orchestration.approveTask).not.toHaveBeenCalled();
   });
 
-  it('9. Restores focus to the triggering utilities button after closing modal overlay', async () => {
+  it('9. Restores focus to the triggering element after closing modal overlay', async () => {
     render(<CollaborationWorkspace />);
 
-    await waitFor(() => {
-      expect(screen.getByTestId('workspace-utilities-btn')).toBeInTheDocument();
+    const inspectorBtn = await screen.findByTestId('toggle-inspector-btn');
+    inspectorBtn.focus();
+    expect(document.activeElement).toBe(inspectorBtn);
+
+    // Open Keyboard Shortcuts modal via ?
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true }));
     });
-
-    const utilitiesBtn = screen.getByTestId('workspace-utilities-btn');
-    utilitiesBtn.focus();
-    expect(document.activeElement).toBe(utilitiesBtn);
-
-    // Open utilities menu and click Keyboard Shortcuts
-    fireEvent.click(utilitiesBtn);
-    const triggerBtn = screen.getByTitle('Keyboard Shortcuts Reference (?)');
-    fireEvent.click(triggerBtn);
 
     await waitFor(() => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -484,35 +485,34 @@ describe('P1 Desktop Workspace Keyboard Ergonomics', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    // Focus restored to utilities trigger button
-    expect(document.activeElement).toBe(utilitiesBtn);
+    // Focus restored to triggering button
+    expect(document.activeElement).toBe(inspectorBtn);
   });
 
   it('10. Preserves all mouse clicking interactions alongside keyboard navigation', async () => {
     render(<CollaborationWorkspace />);
 
     await waitFor(() => {
-      expect(screen.getByText('Conversation')).toBeInTheDocument();
+      expect(screen.getByTestId('conversation-stream')).toBeInTheDocument();
     });
 
-    // Click Context Vault button with mouse
-    const vaultBtn = screen.getByTitle('Context Vault (Shortcut: 2)');
-    fireEvent.click(vaultBtn);
+    // Click Inspector toggle with mouse
+    fireEvent.click(screen.getByTestId('toggle-inspector-btn'));
 
+    // Click Context tab with mouse
+    fireEvent.click(await screen.findByTestId('inspector-tab-context'));
     await waitFor(() => {
       expect(screen.getByPlaceholderText('Search documents...')).toBeInTheDocument();
     });
 
-    // Click Timeline button with mouse
-    const timelineBtn = screen.getByTitle('Unified Timeline (Shortcut: 3)');
-    fireEvent.click(timelineBtn);
-
+    // Click Activity tab with mouse
+    fireEvent.click(screen.getByTestId('inspector-tab-activity'));
     await waitFor(() => {
       expect(screen.getByPlaceholderText('Search events, tools, commits...')).toBeInTheDocument();
     });
 
-    // Click Approve button in Execution panel with mouse
-    const approveBtn = screen.getByTitle('Approve & Dispatch Task (Ctrl+Enter)');
+    // Click inline Approve button in conversation stream with mouse
+    const approveBtn = screen.getByTestId('inline-approve-btn-task-awaiting-1');
     await act(async () => {
       fireEvent.click(approveBtn);
     });

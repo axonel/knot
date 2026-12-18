@@ -1,8 +1,11 @@
+import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
-import { ProcessManager } from '../src/renderer/components/DesktopCommander/ProcessManager.js';
+import { ConnectionsSettingsSection } from '../src/renderer/components/Settings/ConnectionsSettingsSection.js';
+import { DiagnosticsSettingsSection } from '../src/renderer/components/Settings/DiagnosticsSettingsSection.js';
+import { SystemStatusProvider } from '../src/renderer/hooks/useSystemStatus.js';
 import { App } from '../src/renderer/App.js';
-import { ProcessStatusInfo, LogEntry } from '../src/shared/types.js';
+import type { ProcessStatusInfo, LogEntry } from '../src/shared/types.js';
 
 function createFullMockKnotApi() {
   return {
@@ -57,42 +60,75 @@ function createFullMockKnotApi() {
     },
     bridge: {
       getStatus: vi.fn().mockResolvedValue({
-        state: 'configured',
-        pairingVerified: true,
+        workspaceInitialized: false,
         bridgeRoot: '/tmp/bridge',
-        activeSessions: [],
-        watchedSessions: [],
-        latestDispatchedTask: null,
-        latestPublishedResult: null,
-        unreadResultsCount: 0,
-        allowedDirectories: [],
+        exists: true,
+        readable: true,
+        writable: true,
+        watcherActive: false,
+        watchedSessionsCount: 0,
+        watchedSessionIds: [],
+        desktopCommanderRunning: false,
+        mcpPermissionConfigured: true,
+        handshakeState: 'not_configured',
+        activeProjectId: null,
+        activeSessionId: null,
+        lastInboundMessage: null,
+        lastOutboundMessage: null,
+        activeChallenge: null,
       }),
-      listMessages: vi.fn().mockResolvedValue([]),
-      sendMessage: vi.fn().mockResolvedValue({ success: true }),
-      syncInbox: vi.fn().mockResolvedValue({ success: true, processedMessages: 0, acknowledgedResults: 0 }),
-      startChallenge: vi.fn().mockResolvedValue({ challengeToken: 'test-challenge' }),
-      watchSession: vi.fn().mockResolvedValue(true),
-      unwatchSession: vi.fn().mockResolvedValue(true),
+      initSessionBridge: vi.fn().mockResolvedValue({}),
+      sendMessage: vi.fn().mockResolvedValue({ id: 'msg-out' }),
+      startConnectionTest: vi.fn().mockResolvedValue({ challengeId: 'test-challenge' }),
+      openDirectory: vi.fn().mockResolvedValue(true),
+      getInstructions: vi.fn().mockResolvedValue({
+        bridgeRoot: '/tmp/bridge',
+        sessionDir: '',
+        inboxDir: '',
+        outboxDir: '',
+        allowedDirectoriesConfig: '{}',
+        chatgptPrompt: '',
+      }),
       onEvent: vi.fn().mockReturnValue(vi.fn()),
-      getInboxWatcherStatus: vi.fn().mockResolvedValue({ activeWatchers: [], isWatching: false }),
     },
     antigravity: {
-      getStatus: vi.fn().mockResolvedValue({
-        isInstalled: true,
-        binaryPath: '/usr/bin/agy',
-        processState: 'idle',
-        activePid: null,
-        activeSessionId: null,
-        conversationId: null,
-        cwd: '/tmp',
-        lastExitCode: null,
-        mode: 'planner',
+      detect: vi.fn().mockResolvedValue({
+        installed: true,
+        executablePath: '/usr/bin/agy',
+        version: '1.5.0',
+        supportedModes: ['default'],
+        supportsStreaming: true,
+        supportsResumption: true,
+        readiness: 'ready',
       }),
-      setMode: vi.fn().mockResolvedValue(true),
-      startSession: vi.fn().mockResolvedValue({ success: true }),
-      sendPrompt: vi.fn().mockResolvedValue({ success: true, turnId: 'turn-1' }),
-      cancelExecution: vi.fn().mockResolvedValue(true),
-      resumeSession: vi.fn().mockResolvedValue(true),
+      getStatus: vi.fn().mockResolvedValue({
+        state: 'stopped',
+        pid: null,
+        sessionId: null,
+        cliConversationId: null,
+        workingDirectory: null,
+        executionMode: 'default',
+        model: null,
+        effort: null,
+        lastStartedAt: null,
+        lastExitCode: null,
+        currentTurnPending: false,
+        capabilities: {
+          installed: true,
+          executablePath: '/usr/bin/agy',
+          version: '1.5.0',
+          supportedModes: ['default'],
+          supportsStreaming: true,
+          supportsResumption: true,
+          readiness: 'ready',
+        },
+      }),
+      start: vi.fn().mockResolvedValue(undefined),
+      stop: vi.fn().mockResolvedValue(undefined),
+      interrupt: vi.fn().mockResolvedValue(undefined),
+      resume: vi.fn().mockResolvedValue(undefined),
+      sendMessage: vi.fn().mockResolvedValue(undefined),
+      getHistory: vi.fn().mockResolvedValue([]),
       onEvent: vi.fn().mockReturnValue(vi.fn()),
     },
     orchestration: {
@@ -106,31 +142,65 @@ function createFullMockKnotApi() {
       dispatchNext: vi.fn().mockResolvedValue(null),
       onEvent: vi.fn().mockReturnValue(vi.fn()),
     },
+    git: {
+      getRepoStatus: vi.fn().mockResolvedValue(null),
+      getTaskDiff: vi.fn().mockResolvedValue(null),
+      getFileDiff: vi.fn().mockResolvedValue(null),
+    },
     context: {
       list: vi.fn().mockResolvedValue([]),
       get: vi.fn().mockResolvedValue(null),
       create: vi.fn().mockResolvedValue({ id: 'doc-1' }),
-      addRevision: vi.fn().mockResolvedValue({ id: 'doc-1' }),
+      update: vi.fn().mockResolvedValue({ id: 'doc-1' }),
       archive: vi.fn().mockResolvedValue(true),
-      unarchive: vi.fn().mockResolvedValue(true),
-      getDiff: vi.fn().mockResolvedValue(null),
+      restore: vi.fn().mockResolvedValue(true),
+      getRevisions: vi.fn().mockResolvedValue([]),
+      getRevision: vi.fn().mockResolvedValue(null),
+      listConflicts: vi.fn().mockResolvedValue([]),
+      resolveConflict: vi.fn().mockResolvedValue(undefined),
+      getHandoff: vi.fn().mockResolvedValue(null),
+      getManifest: vi.fn().mockResolvedValue(null),
     },
-    taskApproval: {
-      approveTask: vi.fn().mockResolvedValue({ success: true }),
-      rejectTask: vi.fn().mockResolvedValue({ success: true }),
-      cancelTask: vi.fn().mockResolvedValue({ success: true }),
-      onTaskStateChange: vi.fn().mockReturnValue(vi.fn()),
+    reliability: {
+      getDiagnostics: vi.fn().mockResolvedValue({
+        status: 'healthy',
+        timestamp: new Date().toISOString(),
+        database: { available: true, path: ':memory:', version: 8, walMode: true, busyTimeout: 5000 },
+        bridge: { status: 'watching', activeWatchersCount: 0, watchedPaths: [], pendingInboundCount: 0, rejectedCount: 0 },
+        orchestration: { activeProcessesCount: 0, runningTasksCount: 0, queuedTasksCount: 0, awaitingApprovalCount: 0, interruptedTasksCount: 0, pendingResultsPublicationCount: 0 },
+        reconciliation: { lastReconciliationAt: new Date().toISOString(), lastDurationMs: 2, issuesDetectedTotal: 0, issuesRepairedTotal: 0 },
+      }),
+      reconcile: vi.fn().mockResolvedValue({
+        id: 'r-1',
+        reconciledAt: new Date().toISOString(),
+        durationMs: 2,
+        tasksReconciled: 0,
+        bridgeFilesReconciled: 0,
+        contextDocsReconciled: 0,
+        resultsReconciled: 0,
+        issuesDetected: 0,
+        issuesRepaired: 0,
+        details: {
+          interruptedTasksRecovered: [],
+          archivedTasksCancelled: [],
+          missedBridgeMessagesProcessed: [],
+          reMaterializedContextFiles: [],
+          contextDriftConflictsDetected: [],
+          reMaterializedResultFiles: [],
+          errors: [],
+        },
+      }),
     },
   };
 }
 
-describe('Desktop Commander Page Redesign', () => {
+describe('Desktop Commander Management in Centralized Settings', () => {
   let mockStatus: ProcessStatusInfo;
-  let mockLogs: LogEntry[];
   let statusCallback: (status: ProcessStatusInfo) => void;
   let logCallback: (log: LogEntry) => void;
 
   beforeEach(() => {
+    window.localStorage.clear();
     mockStatus = {
       state: 'Stopped',
       connectionState: 'disconnected',
@@ -142,13 +212,11 @@ describe('Desktop Commander Page Redesign', () => {
       errorMessage: null,
     };
 
-    mockLogs = [];
-
     const baseMock = createFullMockKnotApi();
     window.knotApi = {
       ...baseMock,
       getStatus: vi.fn().mockImplementation(() => Promise.resolve(mockStatus)),
-      getLogs: vi.fn().mockImplementation(() => Promise.resolve(mockLogs)),
+      getLogs: vi.fn().mockResolvedValue([]),
       clearLogs: vi.fn().mockResolvedValue(undefined),
       onStatusChange: vi.fn().mockImplementation((cb) => {
         statusCallback = cb;
@@ -161,55 +229,46 @@ describe('Desktop Commander Page Redesign', () => {
     } as any;
   });
 
-  it('renders Desktop Commander page heading, subtitle, and process controls', async () => {
-    render(<ProcessManager />);
+  it('renders Desktop Commander row in Connections with accurate Stopped/Unverified/Connected states and Stop confirmation', async () => {
+    render(
+      <SystemStatusProvider discoverInitialSession={false}>
+        <ConnectionsSettingsSection
+          projects={[]}
+          sessionsByProject={new Map()}
+          selectedProject={null}
+          selectedSession={null}
+          confirmBeforeStop={true}
+          onSelectSession={vi.fn()}
+          onOpenAgents={vi.fn()}
+          onOpenDiagnostics={vi.fn()}
+        />
+      </SystemStatusProvider>
+    );
 
-    await waitFor(() => {
-      // 1. Page Title & Subtitle
-      expect(screen.getByRole('heading', { level: 1, name: 'Desktop Commander' })).toBeInTheDocument();
-      expect(screen.getByText('Manage the local Desktop Commander Remote connection and inspect its runtime activity.')).toBeInTheDocument();
+    const commanderRow = await screen.findByTestId('connection-row-commander');
+    expect(commanderRow).toHaveTextContent('Desktop Commander');
+    expect(commanderRow).toHaveTextContent('Stopped');
+    expect(screen.getByTestId('connections-dc-start-btn')).toBeInTheDocument();
 
-      // 2. Managed Process Identity
-      expect(screen.getByRole('heading', { level: 2, name: 'Desktop Commander Remote' })).toBeInTheDocument();
-      expect(screen.getByText('Local Process')).toBeInTheDocument();
-
-      // 3. Compact Telemetry
-      expect(screen.getByText('Process ID')).toBeInTheDocument();
-      expect(screen.getByText('State')).toBeInTheDocument();
-      expect(screen.getByText('Last Started')).toBeInTheDocument();
-      expect(screen.getByText('Last Stopped')).toBeInTheDocument();
-
-      // 4. Primary Start Action
-      const startBtn = screen.getByTestId('start-btn');
-      expect(startBtn).toBeInTheDocument();
-      expect(startBtn).toHaveTextContent('Start Remote');
-
-      // 5. Diagnostic Logs Workspace
-      expect(screen.getByText('Diagnostic Logs')).toBeInTheDocument();
-      expect(screen.getByText('No diagnostic output yet')).toBeInTheDocument();
-    });
-  });
-
-  it('does NOT contain Multi-Agent Architecture, Process Isolation cards, or Log Sanitization cards', async () => {
-    render(<ProcessManager />);
-
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Desktop Commander' })).toBeInTheDocument();
-    });
-
-    // Verify completely removed
-    expect(screen.queryByText('Multi-Agent Architecture')).not.toBeInTheDocument();
-    expect(screen.queryByText('Process Isolation')).not.toBeInTheDocument();
-    expect(screen.queryByText('Log Sanitization')).not.toBeInTheDocument();
-  });
-
-  it('switches to Running state and renders Stop button with connection badge', async () => {
-    render(<ProcessManager />);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('start-btn')).toBeInTheDocument();
+    // Running but unverified must NOT claim Connected
+    act(() => {
+      statusCallback({
+        state: 'Running',
+        connectionState: 'unverified',
+        connectionVerified: false,
+        pid: 24680,
+        startedAt: new Date().toISOString(),
+        stoppedAt: null,
+        exitCode: null,
+        errorMessage: null,
+      });
     });
 
+    await waitFor(() => {
+      expect(screen.getByTestId('connection-row-commander')).toHaveTextContent('Running — unverified');
+    });
+
+    // Verified transition updates to Connected
     act(() => {
       statusCallback({
         state: 'Running',
@@ -224,16 +283,19 @@ describe('Desktop Commander Page Redesign', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId('stop-btn')).toBeInTheDocument();
-      expect(screen.getByText('24680')).toBeInTheDocument();
-      expect(screen.getByTestId('connection-badge')).toHaveTextContent('Remote Verified');
+      expect(screen.getByTestId('connection-row-commander')).toHaveTextContent('Connected');
+      expect(screen.getByTestId('connections-dc-stop-btn')).toBeInTheDocument();
     });
 
-    // Click Stop button opens StopProcessModal
-    fireEvent.click(screen.getByTestId('stop-btn'));
+    // Expand advanced diagnostics to verify PID display
+    fireEvent.click(screen.getByTestId('connections-advanced-toggle'));
+    expect(screen.getByTestId('connections-advanced-panel')).toHaveTextContent('24680');
+
+    // Stop confirmation modal still guards stopping Desktop Commander
+    fireEvent.click(screen.getByTestId('connections-dc-stop-btn'));
 
     await waitFor(() => {
-      expect(screen.getByText('Confirm Process Termination')).toBeInTheDocument();
+      expect(screen.getByText('Confirm process stop')).toBeInTheDocument();
       expect(screen.getByTestId('confirm-stop-btn')).toBeInTheDocument();
     });
 
@@ -244,29 +306,52 @@ describe('Desktop Commander Page Redesign', () => {
     });
   });
 
-  it('streams logs with levels and supports filters and clear buffer', async () => {
-    render(<ProcessManager />);
+  it('does NOT expose static decorative architecture cards in Connections settings', async () => {
+    render(
+      <SystemStatusProvider discoverInitialSession={false}>
+        <ConnectionsSettingsSection
+          projects={[]}
+          sessionsByProject={new Map()}
+          selectedProject={null}
+          selectedSession={null}
+          confirmBeforeStop={true}
+          onSelectSession={vi.fn()}
+          onOpenAgents={vi.fn()}
+          onOpenDiagnostics={vi.fn()}
+        />
+      </SystemStatusProvider>
+    );
 
     await waitFor(() => {
-      expect(screen.getByText('Diagnostic Logs')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: 'Connections' })).toBeInTheDocument();
     });
 
-    const stdoutLog: LogEntry = {
-      id: 'log-1',
-      timestamp: new Date().toISOString(),
-      level: 'stdout',
-      message: 'Desktop Commander Remote listening on port 8080',
-    };
-    const stderrLog: LogEntry = {
-      id: 'log-2',
-      timestamp: new Date().toISOString(),
-      level: 'stderr',
-      message: 'Experimental warning: feature enabled',
-    };
+    expect(screen.queryByText('Multi-Agent Architecture')).not.toBeInTheDocument();
+    expect(screen.queryByText('Process Isolation')).not.toBeInTheDocument();
+    expect(screen.queryByText('Log Sanitization')).not.toBeInTheDocument();
+  });
+
+  it('streams sanitized logs with level filters and Clear in Diagnostics settings', async () => {
+    render(<DiagnosticsSettingsSection />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('diagnostics-log-viewer')).toBeInTheDocument();
+      expect(screen.getByText('No matching log entries.')).toBeInTheDocument();
+    });
 
     act(() => {
-      logCallback(stdoutLog);
-      logCallback(stderrLog);
+      logCallback({
+        id: 'log-1',
+        timestamp: new Date().toISOString(),
+        level: 'stdout',
+        message: 'Desktop Commander Remote listening on port 8080',
+      });
+      logCallback({
+        id: 'log-2',
+        timestamp: new Date().toISOString(),
+        level: 'stderr',
+        message: 'Experimental warning: feature enabled',
+      });
     });
 
     await waitFor(() => {
@@ -274,47 +359,43 @@ describe('Desktop Commander Page Redesign', () => {
       expect(screen.getByText('Experimental warning: feature enabled')).toBeInTheDocument();
     });
 
-    // Test stderr filter
-    const stderrBtn = screen.getByRole('button', { name: 'stderr' });
-    fireEvent.click(stderrBtn);
-
+    fireEvent.click(screen.getByRole('tab', { name: 'Errors' }));
     await waitFor(() => {
       expect(screen.queryByText('Desktop Commander Remote listening on port 8080')).not.toBeInTheDocument();
       expect(screen.getByText('Experimental warning: feature enabled')).toBeInTheDocument();
     });
 
-    // Test stdout filter
-    const stdoutBtn = screen.getByRole('button', { name: 'stdout' });
-    fireEvent.click(stdoutBtn);
-
+    fireEvent.click(screen.getByRole('tab', { name: 'Output' }));
     await waitFor(() => {
       expect(screen.getByText('Desktop Commander Remote listening on port 8080')).toBeInTheDocument();
       expect(screen.queryByText('Experimental warning: feature enabled')).not.toBeInTheDocument();
     });
 
-    // Reset to all
-    const allBtn = screen.getByRole('button', { name: 'all' });
-    fireEvent.click(allBtn);
-
+    fireEvent.click(screen.getByRole('tab', { name: 'All' }));
     await waitFor(() => {
       expect(screen.getByText('Desktop Commander Remote listening on port 8080')).toBeInTheDocument();
       expect(screen.getByText('Experimental warning: feature enabled')).toBeInTheDocument();
     });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    await waitFor(() => {
+      expect(window.knotApi?.clearLogs).toHaveBeenCalledTimes(1);
+    });
   });
 
-  it('renders Desktop Commander tab in App shell with correct Header title and without static architecture cards', async () => {
+  it('navigates from App sidebar Settings into Connections without legacy architecture cards', async () => {
     render(<App />);
 
-    // Click on Desktop Commander nav item
-    const dcNavBtn = screen.getByRole('button', { name: /Desktop Commander/ });
-    fireEvent.click(dcNavBtn);
+    const settingsBtn = await screen.findByTestId('sidebar-settings-btn');
+    fireEvent.click(settingsBtn);
+
+    const connNavBtn = await screen.findByTestId('settings-nav-connections');
+    fireEvent.click(connNavBtn);
 
     await waitFor(() => {
-      // Header shows Desktop Commander
-      expect(screen.getAllByText('Desktop Commander').length).toBeGreaterThan(1);
-      // Main heading
-      expect(screen.getByRole('heading', { level: 1, name: 'Desktop Commander' })).toBeInTheDocument();
-      // Architecture section is not present
+      expect(screen.getByTestId('settings-view')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: 'Connections' })).toBeInTheDocument();
+      expect(screen.getByTestId('connection-row-commander')).toBeInTheDocument();
       expect(screen.queryByText('Multi-Agent Architecture')).not.toBeInTheDocument();
     });
   });

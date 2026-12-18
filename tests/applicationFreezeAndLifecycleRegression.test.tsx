@@ -2,8 +2,6 @@ import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, waitFor, act } from '@testing-library/react';
 import { CollaborationWorkspace } from '../src/renderer/components/Workspace/CollaborationWorkspace.js';
-import { ChatGptActivityPanel } from '../src/renderer/components/Workspace/ChatGptActivityPanel.js';
-import { SharedConversationPanel } from '../src/renderer/components/Workspace/SharedConversationPanel.js';
 import { AntigravityExecutionPanel } from '../src/renderer/components/Workspace/AntigravityExecutionPanel.js';
 
 function createFullMockKnotApi() {
@@ -317,63 +315,25 @@ describe('CollaborationWorkspace Freeze & Event Loop Regression Protection', () 
     expect(container).toBeInTheDocument();
   });
 
-  it('cleans up bridge event listeners when ChatGptActivityPanel unmounts', () => {
-    const unlistenMock = vi.fn();
-    mockKnotApi.bridge.onEvent.mockReturnValue(unlistenMock);
-
-    const session = {
-      id: 'sess-1',
-      projectId: 'proj-1',
-      title: 'Session 1',
-      status: 'active' as const,
-      createdAt: '',
-      updatedAt: '',
-      lastActivityAt: '',
-      startedAt: '',
-      endedAt: null,
-      metadata: null,
-    };
-
-    const { unmount } = render(<ChatGptActivityPanel session={session} />);
-    expect(mockKnotApi.bridge.onEvent).toHaveBeenCalled();
-
-    unmount();
-    expect(unlistenMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('cleans up bridge and orchestration listeners when SharedConversationPanel unmounts', () => {
+  it('cleans up bridge, orchestration, and antigravity listeners when CollaborationWorkspace unmounts', async () => {
     const unlistenBridge = vi.fn();
     const unlistenOrch = vi.fn();
+    const unlistenAgy = vi.fn();
     mockKnotApi.bridge.onEvent.mockReturnValue(unlistenBridge);
     mockKnotApi.orchestration.onEvent.mockReturnValue(unlistenOrch);
+    mockKnotApi.antigravity.onEvent.mockReturnValue(unlistenAgy);
 
-    const session = {
-      id: 'sess-1',
-      projectId: 'proj-1',
-      title: 'Session 1',
-      status: 'active' as const,
-      createdAt: '',
-      updatedAt: '',
-      lastActivityAt: '',
-      startedAt: '',
-      endedAt: null,
-      metadata: null,
-    };
-
-    const { unmount } = render(
-      <SharedConversationPanel
-        project={null}
-        session={session}
-        sessionPaths={null}
-      />
-    );
-
-    expect(mockKnotApi.bridge.onEvent).toHaveBeenCalled();
-    expect(mockKnotApi.orchestration.onEvent).toHaveBeenCalled();
+    const { unmount } = render(<CollaborationWorkspace />);
+    await waitFor(() => {
+      expect(mockKnotApi.bridge.initSessionBridge).toHaveBeenCalledTimes(1);
+      expect(mockKnotApi.antigravity.onEvent).toHaveBeenCalled();
+    });
 
     unmount();
-    expect(unlistenBridge).toHaveBeenCalledTimes(1);
-    expect(unlistenOrch).toHaveBeenCalledTimes(1);
+    expect(mockKnotApi.bridge.onEvent).toHaveBeenCalled();
+    expect(unlistenBridge).toHaveBeenCalledTimes(mockKnotApi.bridge.onEvent.mock.calls.length);
+    expect(unlistenOrch).toHaveBeenCalledTimes(mockKnotApi.orchestration.onEvent.mock.calls.length);
+    expect(unlistenAgy).toHaveBeenCalledTimes(mockKnotApi.antigravity.onEvent.mock.calls.length);
   });
 
   it('cleans up antigravity and orchestration listeners when AntigravityExecutionPanel unmounts', () => {

@@ -558,7 +558,7 @@ describe('P2 Safety Guardrails', () => {
 
       // Verify unexecuted disclaimer
       expect(screen.getByTestId('preview-proposal-disclaimer')).toBeInTheDocument();
-      expect(screen.getByText(/Planned Proposal • Unexecuted/i)).toBeInTheDocument();
+      expect(screen.getByText(/Unexecuted proposal/i)).toBeInTheDocument();
 
       // Verify risk policy reason
       expect(screen.getByText(/Modifying database schema requires approval/)).toBeInTheDocument();
@@ -596,10 +596,10 @@ describe('P2 Safety Guardrails', () => {
       render(<TaskApprovalPreview task={bareTask} defaultExpanded={true} />);
 
       expect(screen.getByTestId('preview-no-commands')).toHaveTextContent(
-        'No specific shell commands declared in task payload'
+        'None declared in task payload.'
       );
       expect(screen.getByTestId('preview-no-files')).toHaveTextContent(
-        'No specific file paths declared in task payload'
+        'None declared in task payload.'
       );
     });
 
@@ -657,11 +657,11 @@ describe('P2 Safety Guardrails', () => {
       render(<CollaborationWorkspace />);
 
       await waitFor(() => {
-        expect(screen.getByTestId('highlighted-task-card-task-reject-ctrl-enter')).toBeInTheDocument();
+        expect(screen.getByTestId('inline-approval-task-reject-ctrl-enter')).toBeInTheDocument();
       });
 
-      // User clicks Reject, scheduling a 3-second rejection
-      const rejectBtn = screen.getByTestId('reject-task-btn');
+      // User clicks Reject in inline approval card, scheduling a 3-second rejection
+      const rejectBtn = screen.getByTestId('inline-reject-btn-task-reject-ctrl-enter');
       fireEvent.click(rejectBtn);
 
       expect(screen.getAllByText(/Rejection Scheduled/i).length).toBeGreaterThanOrEqual(1);

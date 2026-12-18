@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import {
   deriveDesktopCommanderHealth,
   deriveAntigravityHealth,
@@ -7,10 +7,9 @@ import {
   deriveGlobalConnectionStatus,
   SystemStatusProvider,
 } from '../src/renderer/hooks/useSystemStatus.js';
-import { Sidebar } from '../src/renderer/components/Sidebar.js';
-import { Header } from '../src/renderer/components/Header.js';
-import { AgentStatusCard } from '../src/renderer/components/Antigravity/AgentStatusCard.js';
-import { ConnectionStatusCard } from '../src/renderer/components/Bridge/ConnectionStatusCard.js';
+import { StatusBar } from '../src/renderer/components/Workspace/StatusBar.js';
+import { AgentsSettingsSection } from '../src/renderer/components/Settings/AgentsSettingsSection.js';
+import { ConnectionsSettingsSection } from '../src/renderer/components/Settings/ConnectionsSettingsSection.js';
 import type { AntigravityStatus, BridgeStatusInfo, ProcessStatusInfo } from '../src/shared/types.js';
 
 describe('Phase 2 Single-Source Runtime Status & Semantic Colors', () => {
@@ -221,75 +220,173 @@ describe('Phase 2 Single-Source Runtime Status & Semantic Colors', () => {
 
       render(
         <SystemStatusProvider>
-          <Sidebar currentTab="workspace" onTabChange={vi.fn()} />
-          <Header currentTab="workspace" />
+          <StatusBar
+            activeTaskCount={0}
+            pendingApprovalCount={0}
+            hasRunningTask={false}
+            onOpenSettingsSection={vi.fn()}
+            onOpenTasksInspector={vi.fn()}
+          />
         </SystemStatusProvider>
       );
 
       await waitFor(() => {
-        expect(screen.getByTestId('nav-status-dot-commander')).toHaveClass('bg-[#22C55E]', 'w-1.5', 'h-1.5');
-        expect(screen.getByTestId('nav-status-dot-bridge')).toHaveClass('bg-[#71717A]', 'w-1.5', 'h-1.5');
-        expect(screen.getByTestId('nav-status-dot-antigravity')).toHaveClass('bg-[#EF4444]', 'w-1.5', 'h-1.5');
-        expect(screen.getByTestId('global-connection-badge')).toHaveTextContent('Remote Ready');
-        expect(screen.getByTestId('global-connection-badge')).toHaveClass('text-[#22C55E]');
+        expect(screen.getByTestId('statusbar-chatgpt')).toHaveTextContent('Bridge unverified');
+        expect(screen.getByTestId('statusbar-chatgpt')).toHaveAttribute('data-tone', 'warning');
+        expect(screen.getByTestId('statusbar-antigravity')).toHaveTextContent('Antigravity error');
+        expect(screen.getByTestId('statusbar-antigravity')).toHaveAttribute('data-tone', 'error');
+        expect(screen.getByTestId('statusbar-execution')).toHaveTextContent('Idle');
       });
-
-      // Stale static text pills are gone
-      expect(screen.queryByText('Agent')).not.toBeInTheDocument();
-      expect(screen.queryByText('Live')).not.toBeInTheDocument();
-      expect(screen.queryByText('Active')).not.toBeInTheDocument();
     });
   });
 
-  describe('AgentStatusCard & ConnectionStatusCard consistency', () => {
-    it('renders single Installed · Idle badge instead of Ready + Stopped side-by-side and uses brand accent for Start Agent', () => {
+  describe('AgentsSettingsSection & ConnectionsSettingsSection consistency', () => {
+    it('renders single Installed · Idle badge for stopped Antigravity CLI instead of Ready + Stopped side-by-side', async () => {
+      const mockProject = {
+        id: 'p-1',
+        name: 'Repo',
+        repositoryPath: '/repo',
+        repositoryRemote: null,
+        trustPolicy: 'approval_required' as const,
+        createdAt: '',
+        updatedAt: '',
+        archivedAt: null,
+      };
+      const mockSession = {
+        id: 's-1',
+        projectId: 'p-1',
+        title: 'Session 1',
+        status: 'active' as const,
+        createdAt: '',
+        updatedAt: '',
+        lastActivityAt: '',
+        startedAt: '',
+        endedAt: null,
+        metadata: null,
+      };
+      const agyStatus = {
+        sessionId: 's-1',
+        state: 'stopped' as const,
+        pid: null,
+        cliConversationId: null,
+        workingDirectory: '/repo',
+        executionMode: 'default' as const,
+        model: null,
+        effort: null,
+        lastStartedAt: null,
+        lastExitCode: null,
+        capabilities: {
+          installed: true,
+          executablePath: '/usr/bin/agy',
+          version: '1.5.0',
+          supportedModes: ['default' as const],
+          supportsStreaming: true,
+          supportsResumption: true,
+          readiness: 'ready' as const,
+        },
+        currentTurnPending: false,
+      };
+
+      const api = {
+        getStatus: vi.fn().mockResolvedValue({
+          state: 'Stopped',
+          connectionState: 'disconnected',
+          connectionVerified: false,
+          pid: null,
+          startedAt: null,
+          stoppedAt: null,
+          exitCode: null,
+          errorMessage: null,
+        }),
+        onStatusChange: vi.fn().mockReturnValue(vi.fn()),
+        bridge: {
+          getStatus: vi.fn().mockResolvedValue(null),
+          onEvent: vi.fn().mockReturnValue(vi.fn()),
+        },
+        antigravity: {
+          detect: vi.fn().mockResolvedValue(agyStatus.capabilities),
+          getStatus: vi.fn().mockResolvedValue(agyStatus),
+          start: vi.fn(),
+          stop: vi.fn(),
+          interrupt: vi.fn(),
+          resume: vi.fn(),
+          onEvent: vi.fn().mockReturnValue(vi.fn()),
+        },
+      };
+      (window as any).knotApi = api;
+
       render(
-        <AgentStatusCard
-          status={{
-            sessionId: 's-1',
-            state: 'stopped',
-            pid: null,
-            cliConversationId: null,
-            workingDirectory: '/repo',
-            executionMode: 'default',
-            model: null,
-            effort: null,
-            lastStartedAt: null,
-            lastExitCode: null,
-            capabilities: {
-              installed: true,
-              executablePath: '/usr/bin/agy',
-              version: '1.5.0',
-              supportedModes: ['default'],
-              supportsStreaming: true,
-              supportsResumption: true,
-              readiness: 'ready',
-            },
-            currentTurnPending: false,
-          }}
-          onStart={vi.fn()}
-          onStop={vi.fn()}
-          onInterrupt={vi.fn()}
-          onResume={vi.fn()}
-          onModeChange={vi.fn()}
-          selectedMode="default"
-        />
+        <SystemStatusProvider discoverInitialSession={false}>
+          <AgentsSettingsSection
+            projects={[mockProject]}
+            sessionsByProject={new Map([['p-1', [mockSession]]])}
+            selectedProject={mockProject}
+            selectedSession={mockSession}
+            confirmBeforeStop={true}
+            onSelectSession={vi.fn()}
+            onNavigateConnections={vi.fn()}
+          />
+        </SystemStatusProvider>
       );
 
-      expect(screen.getByTestId('antigravity-status-badge')).toHaveTextContent('Installed · Idle');
-      expect(screen.queryByText('Ready')).not.toBeInTheDocument();
-      expect(screen.queryByText('Stopped')).not.toBeInTheDocument();
-
-      const startBtn = screen.getByRole('button', { name: /Start Agent/i });
-      expect(startBtn).toHaveClass('bg-[#FF6E42]');
+      await waitFor(() => {
+        expect(screen.getByTestId('agent-row-antigravity')).toHaveTextContent('Installed · Idle');
+      });
+      const agyRow = screen.getByTestId('agent-row-antigravity');
+      expect(within(agyRow).queryByText('Ready')).not.toBeInTheDocument();
+      expect(within(agyRow).queryByText('Stopped')).not.toBeInTheDocument();
     });
 
-    it('reconciles ConnectionStatusCard Bridge State tile with badge and uses brand accent for Test Connection CTA', () => {
-      render(
-        <ConnectionStatusCard
-          status={{
+    it('distinguishes Ready to verify when workspace is initialized instead of Not initialized in Connections', async () => {
+      const mockProject = {
+        id: 'p-1',
+        name: 'Repo',
+        repositoryPath: '/repo',
+        repositoryRemote: null,
+        trustPolicy: 'approval_required' as const,
+        createdAt: '',
+        updatedAt: '',
+        archivedAt: null,
+      };
+      const mockSession = {
+        id: 's-1',
+        projectId: 'p-1',
+        title: 'Session 1',
+        status: 'active' as const,
+        createdAt: '',
+        updatedAt: '',
+        lastActivityAt: '',
+        startedAt: '',
+        endedAt: null,
+        metadata: null,
+      };
+
+      const api = {
+        getStatus: vi.fn().mockResolvedValue({
+          state: 'Running',
+          connectionState: 'connected',
+          connectionVerified: true,
+          pid: 99,
+          startedAt: null,
+          stoppedAt: null,
+          exitCode: null,
+          errorMessage: null,
+        }),
+        onStatusChange: vi.fn().mockReturnValue(vi.fn()),
+        antigravity: {
+          getStatus: vi.fn().mockResolvedValue(null),
+          onEvent: vi.fn().mockReturnValue(vi.fn()),
+        },
+        bridge: {
+          getStatus: vi.fn().mockResolvedValue({
             workspaceInitialized: true,
             bridgeRoot: '/tmp/bridge',
+            exists: true,
+            readable: true,
+            writable: true,
+            watcherActive: true,
+            watchedSessionsCount: 1,
+            watchedSessionIds: ['s-1'],
             desktopCommanderRunning: true,
             mcpPermissionConfigured: true,
             handshakeState: 'not_configured',
@@ -297,23 +394,38 @@ describe('Phase 2 Single-Source Runtime Status & Semantic Colors', () => {
             activeSessionId: 's-1',
             lastInboundMessage: null,
             lastOutboundMessage: null,
-          }}
-          selectedProjectId="p-1"
-          selectedSessionId="s-1"
-          onOpenTestModal={vi.fn()}
-          onInitWorkspace={vi.fn()}
-        />
+            activeChallenge: null,
+          }),
+          onEvent: vi.fn().mockReturnValue(vi.fn()),
+        },
+      };
+      (window as any).knotApi = api;
+
+      render(
+        <SystemStatusProvider discoverInitialSession={false}>
+          <ConnectionsSettingsSection
+            projects={[mockProject]}
+            sessionsByProject={new Map([['p-1', [mockSession]]])}
+            selectedProject={mockProject}
+            selectedSession={mockSession}
+            confirmBeforeStop={true}
+            onSelectSession={vi.fn()}
+            onOpenAgents={vi.fn()}
+            onOpenDiagnostics={vi.fn()}
+          />
+        </SystemStatusProvider>
       );
 
-      // Reconciled: badge and tile both reflect initialized state without showing Not Initialized
-      expect(screen.getByTestId('connection-badge')).toHaveTextContent('Ready for Test');
-      expect(screen.getByText('Workspace Initialized')).toBeInTheDocument();
-      expect(screen.queryByText('Not Initialized')).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByTestId('connection-row-commander')).toHaveTextContent('Connected');
+        expect(screen.getByTestId('connection-row-bridge')).toHaveTextContent('Ready to verify');
+      });
+      expect(screen.queryByText('Not initialized')).not.toBeInTheDocument();
 
-      // Non-destructive primary CTA uses Knot Ember brand accent, not crimson
-      const testBtn = screen.getByTestId('test-connection-btn');
-      expect(testBtn).toHaveClass('bg-[#FF6E42]');
-      expect(testBtn).not.toHaveClass('bg-[#E05252]');
+      fireEvent.click(screen.getByTestId('connections-bridge-details-btn'));
+      const verifyBtn = await screen.findByTestId('bridge-verify-connection-btn');
+      expect(verifyBtn).toHaveClass('bg-accent');
+      expect(verifyBtn).not.toHaveClass('bg-destructive');
     });
   });
 });

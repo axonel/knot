@@ -8,7 +8,8 @@ import {
   MarkdownContent,
   CopyableMonoChip,
 } from '../src/renderer/components/ui/index.js';
-import { Header } from '../src/renderer/components/Header.js';
+import { TopBar } from '../src/renderer/components/Workspace/TopBar.js';
+import { SettingsView } from '../src/renderer/components/Settings/SettingsView.js';
 import type { Project, Session } from '../src/shared/types.js';
 
 describe('Phase 1 UI Primitives & App Shell', () => {
@@ -45,28 +46,28 @@ describe('Phase 1 UI Primitives & App Shell', () => {
   describe('StatusBadge', () => {
     it('applies strict semantic colors for every variant', () => {
       const { rerender } = render(<StatusBadge status="safe" />);
-      expect(screen.getByTestId('status-badge')).toHaveClass('text-[#22C55E]');
+      expect(screen.getByTestId('status-badge')).toHaveClass('text-success');
 
       rerender(<StatusBadge status="live" />);
-      expect(screen.getByTestId('status-badge')).toHaveClass('text-[#22C55E]');
+      expect(screen.getByTestId('status-badge')).toHaveClass('text-success');
 
       rerender(<StatusBadge status="ready" />);
-      expect(screen.getByTestId('status-badge')).toHaveClass('text-[#22C55E]');
+      expect(screen.getByTestId('status-badge')).toHaveClass('text-success');
 
       rerender(<StatusBadge status="idle" />);
-      expect(screen.getByTestId('status-badge')).toHaveClass('text-[#F59E0B]');
+      expect(screen.getByTestId('status-badge')).toHaveClass('text-warning');
 
       rerender(<StatusBadge status="warning" />);
-      expect(screen.getByTestId('status-badge')).toHaveClass('text-[#F59E0B]');
+      expect(screen.getByTestId('status-badge')).toHaveClass('text-warning');
 
       rerender(<StatusBadge status="error" />);
-      expect(screen.getByTestId('status-badge')).toHaveClass('text-[#EF4444]');
+      expect(screen.getByTestId('status-badge')).toHaveClass('text-error-text');
 
       rerender(<StatusBadge status="stopped" />);
-      expect(screen.getByTestId('status-badge')).toHaveClass('text-[#71717A]');
+      expect(screen.getByTestId('status-badge')).toHaveClass('text-fg-secondary');
 
       rerender(<StatusBadge status="cancelled" />);
-      expect(screen.getByTestId('status-badge')).toHaveClass('text-[#71717A]');
+      expect(screen.getByTestId('status-badge')).toHaveClass('text-fg-secondary');
     });
   });
 
@@ -170,7 +171,7 @@ describe('Phase 1 UI Primitives & App Shell', () => {
 
   describe('CopyableMonoChip', () => {
     it('displays truncated label with full value tooltip and copies on click', async () => {
-      const fullPath = '/home/roonakyadav/.config/knot/bridge/v1/projects/12345678-aaaa-bbbb-cccc';
+      const fullPath = '/home/user/.config/knot/bridge/v1/projects/12345678-aaaa-bbbb-cccc';
       render(
         <CopyableMonoChip
           value={fullPath}
@@ -189,15 +190,83 @@ describe('Phase 1 UI Primitives & App Shell', () => {
     });
   });
 
-  describe('Global Header', () => {
-    it('uses 44px height (h-11), hides Wayland/Hyprland label, and displays Offline badge when no backend is connected', () => {
-      const { container } = render(<Header currentTab="workspace" />);
+  describe('Global TopBar', () => {
+    it('uses 44px height (h-11), hides Wayland/Hyprland label, and toggles sidebar and inspector', () => {
+      const onToggleSidebar = vi.fn();
+      const onToggleInspector = vi.fn();
+      const { container } = render(
+        <TopBar
+          breadcrumbProject="acme/knot"
+          breadcrumbSession="Dev"
+          isSidebarCollapsed={false}
+          isInspectorOpen={false}
+          onToggleSidebar={onToggleSidebar}
+          onToggleInspector={onToggleInspector}
+          onNavigateHome={vi.fn()}
+        />
+      );
       const header = container.querySelector('header');
       expect(header).toHaveClass('h-11');
       expect(screen.queryByText(/Wayland/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/Hyprland/i)).not.toBeInTheDocument();
-      expect(screen.getByText('Offline')).toBeInTheDocument();
-      expect(screen.getByTestId('global-connection-badge')).toHaveClass('text-[#71717A]');
+      expect(screen.getByTestId('topbar-breadcrumb')).toHaveTextContent('acme/knot');
+      fireEvent.click(screen.getByTestId('toggle-sidebar-btn'));
+      expect(onToggleSidebar).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByTestId('toggle-inspector-btn'));
+      expect(onToggleInspector).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('SettingsView', () => {
+    it('renders all centralized Phase 6 settings categories', () => {
+      const onSelectSection = vi.fn();
+      render(
+        <SettingsView
+          section="connections"
+          onSelectSection={onSelectSection}
+          onClose={vi.fn()}
+          preferences={{
+            onboardingCompleted: true,
+            onboardingStep: 0,
+            defaultRecipient: 'chatgpt',
+            confirmBeforeStoppingAgents: true,
+            density: 'comfortable',
+            fontScale: 'default',
+            reducedMotion: 'system',
+          }}
+          onUpdatePreference={vi.fn()}
+          onReplayOnboarding={vi.fn()}
+          onOpenShortcutsModal={vi.fn()}
+          projects={[]}
+          sessionsByProject={new Map()}
+          selectedProject={null}
+          selectedSession={null}
+          onSelectSession={vi.fn()}
+          onProjectUpdated={vi.fn()}
+          onNewProject={vi.fn()}
+          onEditProject={vi.fn()}
+          onArchiveProject={vi.fn()}
+          onUnarchiveProject={vi.fn().mockResolvedValue(undefined)}
+          onNewSession={vi.fn()}
+          onRenameSession={vi.fn()}
+          onUpdateSessionStatus={vi.fn().mockResolvedValue(undefined)}
+          isSidebarCollapsed={false}
+          isInspectorOpen={false}
+          onToggleSidebarDefault={vi.fn()}
+          onToggleInspectorDefault={vi.fn()}
+          onResetLayout={vi.fn()}
+        />
+      );
+      expect(screen.getByTestId('settings-nav-general')).toBeInTheDocument();
+      expect(screen.getByTestId('settings-nav-agents')).toBeInTheDocument();
+      expect(screen.getByTestId('settings-nav-connections')).toBeInTheDocument();
+      expect(screen.getByTestId('settings-nav-projects')).toBeInTheDocument();
+      expect(screen.getByTestId('settings-nav-appearance')).toBeInTheDocument();
+      expect(screen.getByTestId('settings-nav-security')).toBeInTheDocument();
+      expect(screen.getByTestId('settings-nav-diagnostics')).toBeInTheDocument();
+      expect(screen.getByTestId('settings-nav-about')).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('settings-nav-about'));
+      expect(onSelectSection).toHaveBeenCalledWith('about');
     });
   });
 });

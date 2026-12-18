@@ -1,10 +1,12 @@
+import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { ProjectList } from '../src/renderer/components/ProjectManager/ProjectList.js';
-import { AntigravityWorkspace } from '../src/renderer/components/Antigravity/AntigravityWorkspace.js';
-import { ProcessManager } from '../src/renderer/components/DesktopCommander/ProcessManager.js';
-import { BridgeManager } from '../src/renderer/components/Bridge/BridgeManager.js';
-import type { Project, Session, Message, AntigravityStatus, BridgeStatusInfo } from '../src/shared/types.js';
+import { ProjectsSettingsSection } from '../src/renderer/components/Settings/ProjectsSettingsSection.js';
+import { AgentsSettingsSection } from '../src/renderer/components/Settings/AgentsSettingsSection.js';
+import { ConnectionsSettingsSection } from '../src/renderer/components/Settings/ConnectionsSettingsSection.js';
+import { DiagnosticsSettingsSection } from '../src/renderer/components/Settings/DiagnosticsSettingsSection.js';
+import { SystemStatusProvider } from '../src/renderer/hooks/useSystemStatus.js';
+import type { Project, Session, AntigravityStatus, BridgeStatusInfo } from '../src/shared/types.js';
 
 const mockProjects: Project[] = [
   {
@@ -24,27 +26,13 @@ const mockSessions: Session[] = [
   {
     id: 'sess-12345678',
     projectId: 'proj-1',
-    title: 'UI Overhaul Phase 4',
+    title: 'UI Overhaul Phase 6',
     status: 'active',
     createdAt: '2026-01-02T00:00:00Z',
     updatedAt: '2026-01-02T01:00:00Z',
     lastActivityAt: '2026-01-02T01:00:00Z',
     startedAt: '2026-01-02T00:00:00Z',
     endedAt: null,
-  },
-];
-
-const mockMessages: Message[] = [
-  {
-    id: 'msg-1',
-    sessionId: 'sess-12345678',
-    sequence: 1,
-    sender: 'chatgpt',
-    recipient: 'knot',
-    messageType: 'message',
-    contentMarkdown: '## Architecture Review\n\nUse `PageShell` across all secondary tabs.',
-    correlationId: 'corr-abc-123',
-    createdAt: '2026-01-02T01:00:00Z',
   },
 ];
 
@@ -88,15 +76,6 @@ const mockBridgeStatus: BridgeStatusInfo = {
   lastInboundMessage: null,
   lastOutboundMessage: null,
   activeChallenge: null,
-  sessionPaths: {
-    projectDir: '/home/user/.knot/bridge/proj-1',
-    sessionDir: '/home/user/.knot/bridge/proj-1/sessions/sess-12345678',
-    inboxDir: '/home/user/.knot/bridge/proj-1/sessions/sess-12345678/inbox',
-    processedDir: '/home/user/.knot/bridge/proj-1/sessions/sess-12345678/processed',
-    rejectedDir: '/home/user/.knot/bridge/proj-1/sessions/sess-12345678/rejected',
-    outboxDir: '/home/user/.knot/bridge/proj-1/sessions/sess-12345678/outbox',
-    conversationFile: '/home/user/.knot/bridge/proj-1/sessions/sess-12345678/conversation.md',
-  },
 };
 
 function setupMockApi() {
@@ -135,8 +114,8 @@ function setupMockApi() {
       updateTitle: vi.fn().mockResolvedValue(mockSessions[0]),
     },
     messages: {
-      list: vi.fn().mockResolvedValue(mockMessages),
-      append: vi.fn().mockResolvedValue(mockMessages[0]),
+      list: vi.fn().mockResolvedValue([]),
+      append: vi.fn().mockResolvedValue({ id: 'm-1' }),
     },
     tasks: {
       list: vi.fn().mockResolvedValue([]),
@@ -155,104 +134,125 @@ function setupMockApi() {
       interrupt: vi.fn().mockResolvedValue(undefined),
       resume: vi.fn().mockResolvedValue(undefined),
       sendMessage: vi.fn().mockResolvedValue(undefined),
-      getHistory: vi.fn().mockResolvedValue(mockMessages),
+      getHistory: vi.fn().mockResolvedValue([]),
       onEvent: vi.fn().mockReturnValue(vi.fn()),
     },
     bridge: {
       getStatus: vi.fn().mockResolvedValue(mockBridgeStatus),
-      initSessionBridge: vi.fn().mockResolvedValue(mockBridgeStatus.sessionPaths),
-      sendMessage: vi.fn().mockResolvedValue(mockMessages[0]),
+      initSessionBridge: vi.fn().mockResolvedValue({}),
+      sendMessage: vi.fn().mockResolvedValue({ id: 'm-out' }),
       startConnectionTest: vi.fn().mockResolvedValue({ challengeId: 'c-1' }),
       openDirectory: vi.fn().mockResolvedValue(true),
       getInstructions: vi.fn().mockResolvedValue({}),
       onEvent: vi.fn().mockReturnValue(vi.fn()),
     },
+    reliability: {
+      getDiagnostics: vi.fn().mockResolvedValue({
+        status: 'healthy',
+        timestamp: new Date().toISOString(),
+        database: { available: true, path: ':memory:', version: 8, walMode: true, busyTimeout: 5000 },
+        bridge: { status: 'watching', activeWatchersCount: 1, watchedPaths: [], pendingInboundCount: 0, rejectedCount: 0 },
+        orchestration: { activeProcessesCount: 0, runningTasksCount: 0, queuedTasksCount: 0, awaitingApprovalCount: 0, interruptedTasksCount: 0, pendingResultsPublicationCount: 0 },
+        reconciliation: { lastReconciliationAt: null, lastDurationMs: null, issuesDetectedTotal: 0, issuesRepairedTotal: 0 },
+      }),
+      reconcile: vi.fn().mockResolvedValue({}),
+    },
   };
 }
 
-describe('Phase 4: Secondary Views Consistency & PageShell Standard', () => {
+describe('Phase 6: Secondary Views Consistency & Design System Restraint', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     setupMockApi();
   });
 
-  it('ProjectList uses PageShell, dark Checkbox primitive, and hover-revealed Archive action', () => {
-    const { container } = render(
-      <ProjectList
-        projects={mockProjects}
-        isLoading={false}
-        onSelectProject={vi.fn()}
-        onRefresh={vi.fn()}
+  it('ProjectsSettingsSection uses dark Checkbox primitive, project list rows, and clean archive trigger', async () => {
+    render(
+      <ProjectsSettingsSection
+        selectedProjectId="proj-1"
+        selectedSessionId="sess-12345678"
+        onOpenSession={vi.fn()}
+        onNewProject={vi.fn()}
+        onEditProject={vi.fn()}
+        onArchiveProject={vi.fn()}
+        onUnarchiveProject={vi.fn().mockResolvedValue(undefined)}
+        onNewSession={vi.fn()}
+        onRenameSession={vi.fn()}
+        onUpdateSessionStatus={vi.fn().mockResolvedValue(undefined)}
       />
     );
 
-    expect(container.querySelector('.max-w-5xl.w-full.mx-auto.px-8.py-6')).not.toBeNull();
-    expect(screen.getByRole('heading', { name: 'Projects & Sessions' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Projects & Sessions' })).toBeInTheDocument();
+      expect(screen.getByText('Knot Repo')).toBeInTheDocument();
+    });
 
     const checkbox = screen.getByRole('checkbox', { name: 'Show archived' });
     expect(checkbox).not.toBeChecked();
     fireEvent.click(checkbox);
     expect(checkbox).toBeChecked();
 
-    const archiveBtn = screen.getByRole('button', { name: 'Archive Project' });
-    expect(archiveBtn.className).toContain('opacity-0');
-    expect(archiveBtn.className).toContain('group-hover:opacity-100');
-    expect(screen.getByText('2 sessions')).toBeInTheDocument();
+    expect(screen.getByTestId('archive-project-btn-proj-1')).toBeVisible();
   });
 
-  it('AntigravityWorkspace uses PageShell, SessionSelector, 4-col strip, and Recent Handoffs without full timeline', async () => {
-    const onOpenWorkspace = vi.fn();
-    const { container } = render(
-      <AntigravityWorkspace onOpenWorkspace={onOpenWorkspace} />
+  it('AgentsSettingsSection places technical worker telemetry behind collapsible Advanced details', async () => {
+    render(
+      <SystemStatusProvider discoverInitialSession={false}>
+        <AgentsSettingsSection
+          projects={mockProjects}
+          sessionsByProject={new Map([['proj-1', mockSessions]])}
+          selectedProject={mockProjects[0]}
+          selectedSession={mockSessions[0]}
+          confirmBeforeStop={true}
+          onSelectSession={vi.fn()}
+          onNavigateConnections={vi.fn()}
+        />
+      </SystemStatusProvider>
     );
 
-    expect(container.querySelector('.max-w-5xl.w-full.mx-auto.px-8.py-6')).not.toBeNull();
-    expect(screen.getByRole('heading', { name: 'Antigravity' })).toBeInTheDocument();
-
     await waitFor(() => {
-      expect(screen.getByTestId('project-selector')).toBeInTheDocument();
-      expect(screen.getByTestId('session-selector')).toBeInTheDocument();
-      expect(screen.getByText('Binary / Version')).toBeInTheDocument();
-      expect(screen.getByText('CWD')).toBeInTheDocument();
-      expect(screen.getByText('Conversation ID')).toBeInTheDocument();
-      expect(screen.getByText('PID / Exit')).toBeInTheDocument();
-      expect(screen.getByTestId('recent-handoffs-panel')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Agents' })).toBeInTheDocument();
+      expect(screen.getByTestId('agent-detect-btn')).toBeInTheDocument();
     });
 
-    expect(screen.queryByText('Session Conversation Timeline')).not.toBeInTheDocument();
+    // Technical details hidden by default
+    expect(screen.queryByText('conv-uuid-987654321')).not.toBeInTheDocument();
 
-    const workspaceBtn = screen.getByTestId('view-in-workspace-btn');
-    fireEvent.click(workspaceBtn);
-    expect(onOpenWorkspace).toHaveBeenCalledTimes(1);
-  });
-
-  it('ProcessManager uses PageShell, inline telemetry strip, and segmented log filter', async () => {
-    const { container } = render(<ProcessManager />);
-
-    expect(container.querySelector('.max-w-5xl.w-full.mx-auto.px-8.py-6')).not.toBeNull();
-    expect(screen.getByRole('heading', { name: 'Desktop Commander' })).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('agent-advanced-toggle'));
 
     await waitFor(() => {
-      expect(screen.getByTestId('process-telemetry-strip')).toBeInTheDocument();
-      expect(screen.getByTestId('log-filter-segmented')).toBeInTheDocument();
+      expect(screen.getByText('/usr/local/bin/agy')).toBeInTheDocument();
+      expect(screen.getByText(/conv-uuid-987654321/)).toBeInTheDocument();
     });
   });
 
-  it('BridgeManager uses PageShell, SessionSelector, and renders BridgeMessagesPanel with MarkdownContent', async () => {
-    const { container } = render(<BridgeManager />);
+  it('ConnectionsSettingsSection renders divided rows and DiagnosticsSettingsSection renders segmented log tabs', async () => {
+    render(
+      <SystemStatusProvider discoverInitialSession={false}>
+        <ConnectionsSettingsSection
+          projects={mockProjects}
+          sessionsByProject={new Map([['proj-1', mockSessions]])}
+          selectedProject={mockProjects[0]}
+          selectedSession={mockSessions[0]}
+          confirmBeforeStop={true}
+          onSelectSession={vi.fn()}
+          onOpenAgents={vi.fn()}
+          onOpenDiagnostics={vi.fn()}
+        />
+      </SystemStatusProvider>
+    );
 
     await waitFor(() => {
-      expect(container.querySelector('.max-w-5xl.w-full.mx-auto.px-8.py-6')).not.toBeNull();
-      expect(screen.getByRole('heading', { name: 'ChatGPT Bridge' })).toBeInTheDocument();
-      expect(screen.getByTestId('project-selector')).toBeInTheDocument();
-      expect(screen.getByTestId('session-selector')).toBeInTheDocument();
-      expect(screen.getByTestId('message-item-msg-1')).toBeInTheDocument();
+      expect(screen.getByTestId('connection-row-commander')).toBeInTheDocument();
+      expect(screen.getByTestId('connection-row-bridge')).toBeInTheDocument();
+      expect(screen.getByTestId('connection-row-antigravity')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Architecture Review').tagName.toLowerCase()).toBe('h2');
-
-    fireEvent.click(screen.getByTestId('filter-canonical-btn'));
-    expect(screen.queryByText(/### \[1\]/)).not.toBeInTheDocument();
-    expect(screen.getByText('Architecture Review')).toBeInTheDocument();
+    render(<DiagnosticsSettingsSection />);
+    await waitFor(() => {
+      expect(screen.getByTestId('diagnostics-log-viewer')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'All' })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Output' })).toBeInTheDocument();
+    });
   });
 });

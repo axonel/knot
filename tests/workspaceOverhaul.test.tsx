@@ -3,8 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { CollaborationWorkspace } from '../src/renderer/components/Workspace/CollaborationWorkspace.js';
 import { AntigravityExecutionPanel } from '../src/renderer/components/Workspace/AntigravityExecutionPanel.js';
 import { TaskApprovalPreview } from '../src/renderer/components/Workspace/TaskApprovalPreview.js';
-import { ChatGptActivityPanel } from '../src/renderer/components/Workspace/ChatGptActivityPanel.js';
-import { SharedConversationPanel } from '../src/renderer/components/Workspace/SharedConversationPanel.js';
+import { ConversationStream } from '../src/renderer/components/Workspace/ConversationStream.js';
 import type { Project, Session, Task, Message, EventItem } from '../src/shared/types.js';
 
 const mockProject: Project = {
@@ -222,16 +221,18 @@ describe('Phase 3 Workspace Overhaul', () => {
 
     const badge = screen.getByTestId('approval-policy-badge');
     expect(badge).toHaveTextContent('SAFE');
-    expect(badge).toHaveClass('text-[#22C55E]');
-    expect(badge).not.toHaveClass('text-[#E05252]');
+    expect(badge).toHaveClass('text-success');
+    expect(badge).not.toHaveClass('text-error-text');
   });
 
-  it('renders ChatGptActivityPanel with compact dropdown filter, Markdown body, and dedicated timestamp header row', async () => {
+  it('renders ConversationStream inline activity group with expanded Markdown details and clean headline', async () => {
     const activities: EventItem[] = [
       {
         id: 'evt-1',
         sessionId: mockSession.id,
+        projectId: mockProject.id,
         taskId: null,
+        correlationId: null,
         eventType: 'chatgpt_activity',
         actor: 'chatgpt',
         source: 'bridge',
@@ -248,12 +249,27 @@ describe('Phase 3 Workspace Overhaul', () => {
       },
     ];
 
-    setupMockApi([], [], activities);
+    render(
+      <ConversationStream
+        project={mockProject}
+        session={mockSession}
+        messages={[]}
+        events={activities}
+        tasks={[]}
+        streamEvents={[]}
+        onApproveTask={vi.fn()}
+        onRejectTask={vi.fn()}
+        onRetryTask={vi.fn()}
+        onInspectChanges={vi.fn()}
+        onCreateProject={vi.fn()}
+        onCreateSession={vi.fn()}
+      />
+    );
 
-    render(<ChatGptActivityPanel session={mockSession} />);
+    // Verbose technical details are collapsed by default; expand via Details
+    fireEvent.click(screen.getByText('Details'));
 
     await waitFor(() => {
-      expect(screen.getByTestId('activity-category-filter')).toBeInTheDocument();
       expect(screen.getByRole('heading', { level: 2, name: 'Verified' })).toBeInTheDocument();
     });
 
@@ -261,7 +277,7 @@ describe('Phase 3 Workspace Overhaul', () => {
     expect(screen.getByText('StatusBadge').tagName).toBe('CODE');
   });
 
-  it('renders SharedConversationPanel with MarkdownContent inside 74ch measure and compact path chip', async () => {
+  it('renders ConversationStream messages with MarkdownContent inside 74ch readable measure', async () => {
     const messages: Message[] = [
       {
         id: 'msg-1',
@@ -276,21 +292,20 @@ describe('Phase 3 Workspace Overhaul', () => {
       },
     ];
 
-    setupMockApi([], messages, []);
-
     const { container } = render(
-      <SharedConversationPanel
+      <ConversationStream
         project={mockProject}
         session={mockSession}
-        sessionPaths={{
-          projectDir: `/home/user/.config/knot/bridge/v1/projects/${mockProject.id}`,
-          sessionDir: `/home/user/.config/knot/bridge/v1/projects/${mockProject.id}/sessions/${mockSession.id}`,
-          inboxDir: '/tmp/inbox',
-          processedDir: '/tmp/processed',
-          rejectedDir: '/tmp/rejected',
-          outboxDir: '/tmp/outbox',
-          conversationFile: `/home/user/.config/knot/bridge/v1/projects/${mockProject.id}/sessions/${mockSession.id}/conversation.md`,
-        }}
+        messages={messages}
+        events={[]}
+        tasks={[]}
+        streamEvents={[]}
+        onApproveTask={vi.fn()}
+        onRejectTask={vi.fn()}
+        onRetryTask={vi.fn()}
+        onInspectChanges={vi.fn()}
+        onCreateProject={vi.fn()}
+        onCreateSession={vi.fn()}
       />
     );
 
@@ -299,15 +314,14 @@ describe('Phase 3 Workspace Overhaul', () => {
     });
 
     expect(screen.getByText('approve').tagName).toBe('STRONG');
-    expect(screen.getByText('#2')).toBeInTheDocument();
+    expect(screen.getByText('useSystemStatus').tagName).toBe('CODE');
     expect(container.querySelector('.max-w-\\[74ch\\]')).toBeInTheDocument();
-    // Full raw path is tucked into tooltip, not visible as raw text in header
-    expect(screen.getByText('conversation.md')).toBeInTheDocument();
   });
 
   it.each([1280, 1440, 1920])(
-    'renders decluttered Workspace sub-header and full-bleed 3-pane split cleanly at %ipx width',
+    'renders unified single-sidebar conversation workspace cleanly at %ipx width without raw UUID paths',
     async (width) => {
+      window.localStorage.clear();
       Object.defineProperty(window, 'innerWidth', {
         writable: true,
         configurable: true,
@@ -319,25 +333,19 @@ describe('Phase 3 Workspace Overhaul', () => {
       render(<CollaborationWorkspace />);
 
       await waitFor(() => {
-        expect(screen.getByTestId('project-selector')).toBeInTheDocument();
-        expect(screen.getByTestId('session-selector')).toBeInTheDocument();
-        expect(screen.getByText('Conversation')).toBeInTheDocument();
-        expect(screen.getByText('Vault')).toBeInTheDocument();
-        expect(screen.getByText('Timeline')).toBeInTheDocument();
-        expect(screen.getByTestId('workspace-utilities-btn')).toBeInTheDocument();
+        expect(screen.getByTestId('app-topbar')).toHaveTextContent('axonel/knot');
+        expect(screen.getByTestId('app-topbar')).toHaveTextContent('Live Handoff Test');
+        expect(screen.getByTestId('unified-sidebar')).toBeInTheDocument();
+        expect(screen.getByTestId('conversation-stream')).toBeInTheDocument();
+        expect(screen.getByTestId('unified-composer')).toBeInTheDocument();
+        expect(screen.getByTestId('app-statusbar')).toBeInTheDocument();
+        expect(screen.getByTestId('toggle-inspector-btn')).toBeInTheDocument();
       });
 
-      // Full UUID path string is never dumped as raw visible text in sub-header
+      // Full UUID path string is never dumped as raw visible text in top bar
       expect(
         screen.queryByText(`/home/user/.config/knot/bridge/v1/projects/${mockProject.id}/sessions/${mockSession.id}`)
       ).not.toBeInTheDocument();
-
-      // Open consolidated overflow menu
-      fireEvent.click(screen.getByTestId('workspace-utilities-btn'));
-      expect(screen.getByTestId('workspace-utilities-menu')).toBeInTheDocument();
-      expect(screen.getByText('Diagnostic')).toBeInTheDocument();
-      expect(screen.getByText('Bridge Info')).toBeInTheDocument();
-      expect(screen.getByText('Refresh')).toBeInTheDocument();
     }
   );
 });

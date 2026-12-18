@@ -2,8 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { App } from '../src/renderer/App.js';
-import { Sidebar } from '../src/renderer/components/Sidebar.js';
-import { CollaborationWorkspace } from '../src/renderer/components/Workspace/CollaborationWorkspace.js';
+import { UnifiedSidebar } from '../src/renderer/components/Workspace/UnifiedSidebar.js';
 import type { Project, Session } from '../src/shared/types.js';
 
 function createMockKnotApi() {
@@ -51,7 +50,7 @@ function createMockKnotApi() {
     projects: {
       list: vi.fn().mockResolvedValue([dummyProject]),
       get: vi.fn().mockResolvedValue(dummyProject),
-      create: vi.fn().mockImplementation((d) => Promise.resolve({ id: 'p-new', ...d, trustPolicy: 'approval_required', createdAt: '', updatedAt: '', archivedAt: null })),
+      create: vi.fn(),
       update: vi.fn(),
       updateTrustPolicy: vi.fn(),
       archive: vi.fn(),
@@ -61,7 +60,7 @@ function createMockKnotApi() {
     sessions: {
       list: vi.fn().mockResolvedValue([dummySession]),
       get: vi.fn().mockResolvedValue(dummySession),
-      create: vi.fn().mockImplementation((d) => Promise.resolve({ id: 's-new', ...d, status: 'active', createdAt: '', updatedAt: '', lastActivityAt: '', startedAt: '', endedAt: null, metadata: null })),
+      create: vi.fn(),
       updateStatus: vi.fn(),
       updateTitle: vi.fn(),
     },
@@ -73,36 +72,14 @@ function createMockKnotApi() {
           sequence: 1,
           sender: 'chatgpt',
           recipient: 'knot',
-          messageType: 'text',
           contentMarkdown: 'Testing desktop layout at 960px width.',
-          createdAt: new Date().toISOString(),
-        },
-      ]),
-      send: vi.fn(),
-    },
-    tasks: {
-      list: vi.fn().mockResolvedValue([]),
-      create: vi.fn(),
-      updateStatus: vi.fn(),
-    },
-    events: {
-      list: vi.fn().mockResolvedValue([
-        {
-          id: 'e-1',
-          sessionId: dummySession.id,
-          taskId: null,
-          eventType: 'chatgpt_activity',
-          actor: 'chatgpt',
-          data: {
-            category: 'architecture_decision',
-            reference: 'src/renderer/App.tsx',
-            summary: 'Reviewed Hyprland 960px split screen layout',
-          },
           createdAt: new Date().toISOString(),
         },
       ]),
       append: vi.fn(),
     },
+    tasks: { list: vi.fn().mockResolvedValue([]), get: vi.fn(), create: vi.fn(), updateStatus: vi.fn() },
+    events: { list: vi.fn().mockResolvedValue([]), append: vi.fn(), getTaskTrace: vi.fn(), exportTaskTrace: vi.fn() },
     bridge: {
       initSessionBridge: vi.fn().mockResolvedValue({
         projectDir: '/p',
@@ -124,228 +101,133 @@ function createMockKnotApi() {
         lastInboundMessage: null,
         lastOutboundMessage: null,
       }),
-      startHandshakeTest: vi.fn(),
-      onEvent: vi.fn().mockReturnValue(vi.fn()),
-      getInstructions: vi.fn().mockResolvedValue('Instructions'),
-    },
-    orchestration: {
-      listTasks: vi.fn().mockResolvedValue([]),
-      getRunningTask: vi.fn().mockResolvedValue(null),
-      approveAndDispatch: vi.fn(),
-      rejectTask: vi.fn(),
-      cancelTask: vi.fn(),
-      retryTask: vi.fn(),
+      sendMessage: vi.fn(),
+      startConnectionTest: vi.fn(),
+      openDirectory: vi.fn(),
+      getInstructions: vi.fn(),
       onEvent: vi.fn().mockReturnValue(vi.fn()),
     },
     antigravity: {
+      detect: vi.fn().mockResolvedValue({ installed: true, readiness: 'ready', supportedModes: ['default'] }),
       getStatus: vi.fn().mockResolvedValue({
+        sessionId: dummySession.id,
         state: 'ready',
-        installed: true,
-        authenticated: true,
-        activeSessionId: dummySession.id,
-        activeTurnId: null,
-        pid: 5678,
+        pid: 100,
+        cliConversationId: null,
+        workingDirectory: '/mock/repos/layout-test',
+        executionMode: 'default',
+        model: null,
+        effort: null,
+        lastStartedAt: null,
+        lastExitCode: null,
+        currentTurnPending: false,
+        capabilities: { installed: true, readiness: 'ready', supportedModes: ['default'], supportsStreaming: true, supportsResumption: true },
       }),
-      startTurn: vi.fn(),
+      start: vi.fn(),
+      sendMessage: vi.fn(),
+      stop: vi.fn(),
       interrupt: vi.fn(),
+      resume: vi.fn(),
+      getHistory: vi.fn().mockResolvedValue([]),
       onEvent: vi.fn().mockReturnValue(vi.fn()),
-      onUiEvent: vi.fn().mockReturnValue(vi.fn()),
     },
+    orchestration: {
+      approveTask: vi.fn(),
+      rejectTask: vi.fn(),
+      cancelTask: vi.fn(),
+      retryTask: vi.fn(),
+      listTasks: vi.fn().mockResolvedValue([]),
+      listQueued: vi.fn().mockResolvedValue([]),
+      getRunningTask: vi.fn().mockResolvedValue(null),
+      dispatchNext: vi.fn(),
+      onEvent: vi.fn().mockReturnValue(vi.fn()),
+    },
+    git: { getTaskDiff: vi.fn(), getFileDiff: vi.fn(), getRepoStatus: vi.fn().mockResolvedValue({ repositoryPath: '/mock', branch: 'main', head: 'abc', isClean: true, stagedFiles: [], unstagedFiles: [], untrackedFiles: [] }) },
     context: {
       list: vi.fn().mockResolvedValue([]),
-      listConflicts: vi.fn().mockResolvedValue([]),
-      getManifest: vi.fn().mockResolvedValue({ documents: [] }),
-      resolveConflict: vi.fn(),
+      get: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
       archive: vi.fn(),
+      restore: vi.fn(),
+      getRevisions: vi.fn().mockResolvedValue([]),
+      getRevision: vi.fn(),
+      listConflicts: vi.fn().mockResolvedValue([]),
+      resolveConflict: vi.fn(),
+      getHandoff: vi.fn(),
+      getManifest: vi.fn(),
     },
-    timeline: {
-      listProjectEvents: vi.fn().mockResolvedValue([]),
-      listSessionEvents: vi.fn().mockResolvedValue([]),
-      getTaskTrace: vi.fn().mockResolvedValue(null),
-    },
+    reliability: { getDiagnostics: vi.fn(), reconcile: vi.fn() },
   };
 }
 
-describe('P0 Responsive Desktop Layout Redesign (Hyprland / Omarchy Linux)', () => {
+describe('Responsive Desktop Layout (Phase 5 Unified Shell)', () => {
   beforeEach(() => {
-    Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 1400 });
-    window.knotApi = createMockKnotApi() as any;
+    window.localStorage.clear();
+    (window as unknown as { knotApi: ReturnType<typeof createMockKnotApi> }).knotApi = createMockKnotApi();
   });
 
-  describe('Collapsible Outer Sidebar Rail', () => {
-    it('renders expanded sidebar by default with text labels and collapse toggle', () => {
-      const handleToggle = vi.fn();
-      render(
-        <Sidebar
-          currentTab="workspace"
-          onTabChange={vi.fn()}
-          isCollapsed={false}
-          onToggleCollapse={handleToggle}
-        />
-      );
+  it('renders UnifiedSidebar with project list, search toggle, new project, and Settings button', () => {
+    const onOpenSettings = vi.fn();
+    render(
+      <UnifiedSidebar
+        projects={[]}
+        sessionsByProject={new Map()}
+        tasksBySession={new Map()}
+        selectedProjectId={null}
+        selectedSessionId={null}
+        isSettingsView={false}
+        width={232}
+        searchOpen={false}
+        onToggleSearch={vi.fn()}
+        onResizeStart={vi.fn()}
+        onSelectSession={vi.fn()}
+        onCreateProject={vi.fn()}
+        onCreateSession={vi.fn()}
+        onArchiveProject={vi.fn()}
+        onManageProjects={vi.fn()}
+        onOpenSettings={onOpenSettings}
+      />
+    );
 
-      expect(screen.getByText('Where AI agents work together.')).toBeInTheDocument();
-      expect(screen.getAllByText('Workspace').length).toBeGreaterThan(0);
-      expect(screen.getByText('Projects & Sessions')).toBeInTheDocument();
-      expect(screen.getByText('Desktop Commander')).toBeInTheDocument();
-      expect(screen.queryByText('Collapse Rail')).not.toBeInTheDocument();
-
-      const collapseButton = screen.getByTitle('Collapse Sidebar');
-      expect(collapseButton).toBeInTheDocument();
-
-      fireEvent.click(collapseButton);
-      expect(handleToggle).toHaveBeenCalledTimes(1);
-    });
-
-    it('renders ultra-compact icon rail (w-14) when collapsed, hiding full text but retaining access', () => {
-      const handleToggle = vi.fn();
-      const { container } = render(
-        <Sidebar
-          currentTab="workspace"
-          onTabChange={vi.fn()}
-          isCollapsed={true}
-          onToggleCollapse={handleToggle}
-        />
-      );
-
-      expect(container.querySelector('aside')).toHaveClass('w-14');
-      expect(screen.queryByText('Where AI agents work together.')).not.toBeInTheDocument();
-      expect(screen.queryByTitle('Collapse Sidebar')).not.toBeInTheDocument();
-
-      // Expand trigger button is available
-      const expandButtons = screen.getAllByTitle('Expand Sidebar');
-      expect(expandButtons.length).toBeGreaterThan(0);
-      fireEvent.click(expandButtons[0]);
-      expect(handleToggle).toHaveBeenCalledTimes(1);
-    });
+    expect(screen.getByText('Projects')).toBeInTheDocument();
+    expect(screen.getByTestId('sidebar-add-project-btn')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('sidebar-settings-btn'));
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
-  describe('CollaborationWorkspace Responsive Layouts', () => {
-    it('renders all three collaboration areas and toolbar controls cleanly', async () => {
-      render(<CollaborationWorkspace />);
+  it('collapses inspector below 1080px and sidebar below 900px cleanly while prioritizing conversation', async () => {
+    Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 1920 });
+    render(<App />);
 
-      await waitFor(() => {
-        expect(screen.getByText('Multi-Agent Workspace')).toBeInTheDocument();
-        expect(screen.getAllByText('Layout Test Project').length).toBeGreaterThan(0);
-        expect(screen.getByText('Activity')).toBeInTheDocument();
-        expect(screen.getByText('Execution')).toBeInTheDocument();
-        expect(screen.getByText('Focus')).toBeInTheDocument();
-        expect(screen.getByText('Conversation')).toBeInTheDocument();
-      });
+    await waitFor(() => {
+      expect(screen.getByText('Testing desktop layout at 960px width.')).toBeInTheDocument();
     });
 
-    it('toggles Focus Mode, maximizing central workspace and displaying focus banner with exit trigger', async () => {
-      render(<CollaborationWorkspace />);
+    // Open inspector on wide viewport
+    fireEvent.click(screen.getByTestId('toggle-inspector-btn'));
+    expect(screen.getByTestId('execution-inspector')).toBeInTheDocument();
 
-      await waitFor(() => {
-        expect(screen.getByText('Focus')).toBeInTheDocument();
-      });
-
-      // Enter Focus Mode
-      const focusBtn = screen.getByTitle('Focus Mode: Maximize Central Workspace');
-      fireEvent.click(focusBtn);
-
-      await waitFor(() => {
-        expect(screen.getByText('Focus Mode Active')).toBeInTheDocument();
-        expect(screen.getByText('Exit')).toBeInTheDocument();
-      });
-
-      // Exit Focus Mode
-      fireEvent.click(screen.getByText('Exit'));
-
-      await waitFor(() => {
-        expect(screen.queryByText('Focus Mode Active')).not.toBeInTheDocument();
-      });
-    });
-
-    it('toggles compact slide-over drawers without unmounting panels or losing component state', async () => {
-      // Set window.innerWidth to 960 (Hyprland 50% split on 1080p)
+    // Narrow below 1080px -> inspector auto-collapses
+    act(() => {
       Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 960 });
-
-      render(<CollaborationWorkspace />);
-
-      await waitFor(() => {
-        expect(screen.getByText('Activity')).toBeInTheDocument();
-        expect(screen.getByText('Execution')).toBeInTheDocument();
-      });
-
-      // Toggle Activity drawer
-      const activityBtn = screen.getByTitle('Toggle ChatGPT Planner / Activity');
-      fireEvent.click(activityBtn);
-
-      await waitFor(() => {
-        expect(screen.getByText('ChatGPT Planner / Activity')).toBeInTheDocument();
-      });
-
-      // Toggle Execution drawer
-      const executionBtn = screen.getByTitle('Toggle Antigravity Worker / Execution');
-      fireEvent.click(executionBtn);
-
-      await waitFor(() => {
-        expect(screen.getByText('Antigravity Worker / Execution')).toBeInTheDocument();
-      });
-
-      // Toggle Projects drawer
-      const projectsBtn = screen.getByTitle('Open Projects Drawer');
-      fireEvent.click(projectsBtn);
-
-      await waitFor(() => {
-        expect(screen.getAllByText('Projects & Sessions').length).toBeGreaterThan(0);
-      });
+      window.dispatchEvent(new Event('resize'));
     });
 
-    it('switches between Conversation, Context Vault, and Timeline without layout clipping', async () => {
-      render(<CollaborationWorkspace />);
-
-      await waitFor(() => {
-        expect(screen.getByText('Conversation')).toBeInTheDocument();
-        expect(screen.getByText('Vault')).toBeInTheDocument();
-        expect(screen.getByText('Timeline')).toBeInTheDocument();
-      });
-
-      fireEvent.click(screen.getByText('Vault'));
-      await waitFor(() => {
-        expect(screen.getByText(/Project Context Vault/i)).toBeInTheDocument();
-      });
-
-      fireEvent.click(screen.getByText('Timeline'));
-      await waitFor(() => {
-        expect(screen.getByText(/Unified Execution Timeline/i)).toBeInTheDocument();
-      });
+    await waitFor(() => {
+      expect(screen.queryByTestId('execution-inspector')).not.toBeInTheDocument();
+      expect(screen.getByTestId('unified-sidebar')).toBeInTheDocument();
     });
-  });
 
-  describe('Full App Integration at Resized Desktop Dimensions', () => {
-    it('adapts when window resizes between 1920x1080 and 960x1080', async () => {
-      // Start at 1920
-      Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 1920 });
-      const { container } = render(<App />);
+    // Narrow below 900px -> sidebar auto-collapses
+    act(() => {
+      Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 820 });
+      window.dispatchEvent(new Event('resize'));
+    });
 
-      expect(screen.getByText('Where AI agents work together.')).toBeInTheDocument();
-      expect(screen.getAllByText('Workspace').length).toBeGreaterThan(0);
-
-      // Resize window to 960px (Hyprland 50% tile)
-      act(() => {
-        Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 960 });
-        window.dispatchEvent(new Event('resize'));
-      });
-
-      await waitFor(() => {
-        // Sidebar auto-collapses to icon rail at 960px
-        expect(container.querySelector('aside')).toHaveClass('w-14');
-        expect(screen.queryByTitle('Collapse Sidebar')).not.toBeInTheDocument();
-      });
-
-      // User manually expands sidebar if desired
-      const expandBtn = screen.getAllByTitle('Expand Sidebar')[0];
-      fireEvent.click(expandBtn);
-
-      await waitFor(() => {
-        expect(container.querySelector('aside')).toHaveClass('w-56');
-        expect(screen.getByText('Where AI agents work together.')).toBeInTheDocument();
-      });
+    await waitFor(() => {
+      expect(screen.queryByTestId('unified-sidebar')).not.toBeInTheDocument();
+      expect(screen.getByTestId('conversation-stream')).toBeInTheDocument();
     });
   });
 });

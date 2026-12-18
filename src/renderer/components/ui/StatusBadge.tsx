@@ -1,5 +1,10 @@
 import React from 'react';
 import { cn } from '@/renderer/utils/cn.js';
+import {
+  TONE_BADGE_CLASS,
+  TONE_DOT_CLASS,
+  type CanonicalStatusTone,
+} from './StatusIndicator.js';
 
 export type StatusBadgeVariant =
   | 'live'
@@ -31,79 +36,46 @@ const DEFAULT_LABELS: Record<StatusBadgeVariant, string> = {
   cancelled: 'Cancelled',
 };
 
-const VARIANT_STYLES: Record<
-  StatusBadgeVariant,
-  { container: string; dot: string }
-> = {
-  live: {
-    container: 'bg-[#22C55E]/[0.12] text-[#22C55E] border-[#22C55E]/20',
-    dot: 'bg-[#22C55E]',
-  },
-  ready: {
-    container: 'bg-[#22C55E]/[0.12] text-[#22C55E] border-[#22C55E]/20',
-    dot: 'bg-[#22C55E]',
-  },
-  safe: {
-    container: 'bg-[#22C55E]/[0.12] text-[#22C55E] border-[#22C55E]/20',
-    dot: 'bg-[#22C55E]',
-  },
-  idle: {
-    container: 'bg-[#F59E0B]/[0.12] text-[#F59E0B] border-[#F59E0B]/20',
-    dot: 'bg-[#F59E0B]',
-  },
-  warning: {
-    container: 'bg-[#F59E0B]/[0.12] text-[#F59E0B] border-[#F59E0B]/20',
-    dot: 'bg-[#F59E0B]',
-  },
-  error: {
-    container: 'bg-[#EF4444]/[0.12] text-[#EF4444] border-[#EF4444]/20',
-    dot: 'bg-[#EF4444]',
-  },
-  stopped: {
-    container: 'bg-[#71717A]/[0.14] text-[#71717A] border-[#71717A]/20',
-    dot: 'bg-[#71717A]',
-  },
-  cancelled: {
-    container: 'bg-[#71717A]/[0.14] text-[#71717A] border-[#71717A]/20',
-    dot: 'bg-[#71717A]',
-  },
+const VARIANT_TO_TONE: Record<StatusBadgeVariant, CanonicalStatusTone> = {
+  live: 'success',
+  ready: 'success',
+  safe: 'success',
+  idle: 'warning',
+  warning: 'warning',
+  error: 'error',
+  stopped: 'neutral',
+  cancelled: 'neutral',
 };
 
+/**
+ * Compact bordered status badge built on canonical semantic tokens (zero ping/glow).
+ */
 export const StatusBadge: React.FC<StatusBadgeProps> = ({
   status,
   label,
-  pulse = false,
   size = 'md',
   className,
   'data-testid': testId = 'status-badge',
 }) => {
-  const styles = VARIANT_STYLES[status];
+  const tone = VARIANT_TO_TONE[status];
   const displayLabel = label ?? DEFAULT_LABELS[status];
 
   return (
     <span
       data-testid={testId}
       data-status={status}
+      data-tone={tone}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border font-mono font-medium select-none shrink-0',
-        size === 'sm' ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-0.5 text-[11px]',
-        styles.container,
+        'inline-flex items-center gap-1.5 rounded-[4px] border font-medium select-none whitespace-nowrap shrink-0',
+        size === 'sm' ? 'px-1.5 h-5 text-[11px]' : 'px-2 h-6 text-[12px]',
+        TONE_BADGE_CLASS[tone],
         className
       )}
     >
-      <span className="relative flex h-1.5 w-1.5 shrink-0">
-        {pulse && (
-          <span
-            className={cn(
-              'animate-ping absolute inline-flex h-full w-full rounded-full opacity-75',
-              styles.dot
-            )}
-          />
-        )}
-        <span
-          className={cn('relative inline-flex rounded-full h-1.5 w-1.5', styles.dot)}
-        />
-      </span>
+      <span
+        aria-hidden="true"
+        className={cn('rounded-full h-1.5 w-1.5 shrink-0', TONE_DOT_CLASS[tone])}
+      />
       <span>{displayLabel}</span>
     </span>
   );

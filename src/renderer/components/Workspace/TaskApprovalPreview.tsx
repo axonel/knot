@@ -164,7 +164,7 @@ export const TaskApprovalPreview: React.FC<TaskApprovalPreviewProps> = ({
   return (
     <div
       data-testid={`approval-preview-${task.id}`}
-      className="rounded-lg border border-white/[0.06] bg-[#16161A] overflow-hidden text-xs my-1.5"
+      className="rounded-[6px] border border-border-subtle bg-surface overflow-hidden text-[12px] my-1.5"
     >
       {/* Header Toggle */}
       <button
@@ -172,155 +172,133 @@ export const TaskApprovalPreview: React.FC<TaskApprovalPreviewProps> = ({
         onClick={() => setIsExpanded((prev) => !prev)}
         aria-expanded={isExpanded}
         data-testid={`approval-preview-toggle-${task.id}`}
-        className="w-full px-3 py-2 flex items-center justify-between gap-2 bg-[#16161A] hover:bg-[#1E1E24] text-[#F4F4F5] transition-colors cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42]"
+        className="w-full px-3 py-2 flex flex-col gap-1.5 bg-surface hover:bg-hover text-fg cursor-pointer text-left"
       >
-        <div className="flex items-center gap-2 min-w-0 flex-wrap">
-          <ShieldAlert
-            size={13}
-            className={isSensitive ? 'text-[#F59E0B] shrink-0' : 'text-[#22C55E] shrink-0'}
-          />
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#F4F4F5] truncate">
-            Pre-Execution Proposal Preview
+        <div className="w-full flex items-center justify-between gap-2 min-w-0">
+          <span className="flex items-center gap-1.5 min-w-0">
+            <ShieldAlert
+              size={13}
+              className={isSensitive ? 'text-warning shrink-0' : 'text-success shrink-0'}
+            />
+            <span className="text-[12px] font-medium text-fg truncate">
+              Execution proposal
+            </span>
           </span>
-          {renderPolicyBadge()}
-        </div>
 
-        <div className="flex items-center gap-1 text-[#A1A1AA] shrink-0 text-[11px] font-mono">
-          <span>{isExpanded ? 'Hide' : 'Inspect'}</span>
-          {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          <span className="flex items-center gap-1 text-fg-secondary shrink-0 text-[11px]">
+            <span>{isExpanded ? 'Hide' : 'Inspect'}</span>
+            {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          {renderPolicyBadge()}
         </div>
       </button>
 
-      {/* Expandable Preview Details */}
+      {/* Expandable Preview Details (flat hairline sections, no nested cages) */}
       {isExpanded && (
-        <div className="p-3 space-y-3 border-t border-white/[0.06] bg-[#111113]">
-          {/* Explicit Unexecuted Proposal Disclaimer */}
+        <div className="border-t border-border-subtle divide-y divide-border-subtle">
           <div
             data-testid="preview-proposal-disclaimer"
-            className="flex items-start gap-2 p-2.5 rounded-md bg-[#F59E0B]/[0.08] border border-[#F59E0B]/20 text-[11px] text-[#F4F4F5]"
+            className="px-3 py-2 flex items-start gap-2 bg-warning-bg text-[12px] text-fg-secondary leading-snug"
           >
-            <Info size={13} className="shrink-0 mt-0.5 text-[#F59E0B]" />
-            <div className="space-y-0.5">
-              <span className="font-semibold font-mono tracking-wide uppercase text-[#F59E0B] block text-[10px]">
-                Planned Proposal &bull; Unexecuted
-              </span>
-              <p className="text-[#A1A1AA] leading-relaxed">
-                The operations below represent planned instructions that have not yet been executed.
-                Verify all parameters before authorizing execution.
-              </p>
-            </div>
+            <Info size={13} className="shrink-0 mt-0.5 text-warning" />
+            <span>
+              Unexecuted proposal — review instructions and commands before approving.
+            </span>
           </div>
 
-          {/* Policy Reason (if evaluated) */}
           {policyReason && (
-            <div className="p-2.5 rounded-md bg-[#16161A] border border-[#F59E0B]/25 text-[11px] space-y-1">
-              <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase font-semibold text-[#F59E0B]">
+            <div className="px-3 py-2 space-y-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-warning">
                 <AlertTriangle size={12} />
-                <span>Approval Policy Trigger:</span>
+                <span>Policy trigger</span>
               </div>
-              <p className="text-[#F4F4F5] font-mono text-[11px] pl-4">{policyReason}</p>
+              <p className="text-[12px] text-fg leading-snug">{policyReason}</p>
             </div>
           )}
 
-          {/* Execution Mode & Priority */}
-          <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-[#A1A1AA] p-2 rounded-md bg-[#16161A] border border-white/[0.06]">
-            <div className="flex items-center gap-1.5">
-              <Workflow size={12} className="text-[#A1A1AA]" />
-              <span>
-                Mode: <strong className="text-[#F4F4F5]">{executionMode}</strong>
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <CheckCircle2 size={12} className="text-[#A1A1AA]" />
-              <span>
-                Priority: <strong className="text-[#F4F4F5]">{task.priority || 'normal'}</strong>
-              </span>
-            </div>
+          <div className="px-3 py-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-fg-secondary">
+            <span className="inline-flex items-center gap-1.5">
+              <Workflow size={12} className="text-fg-muted" />
+              Mode: <strong className="text-fg font-medium">{executionMode}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 size={12} className="text-fg-muted" />
+              Priority: <strong className="text-fg font-medium">{task.priority || 'normal'}</strong>
+            </span>
           </div>
 
-          {/* Proposed Commands */}
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold text-[#A1A1AA] uppercase tracking-wide">
-              <Terminal size={12} className="text-[#A1A1AA]" />
-              <span>Proposed Shell Commands:</span>
+          <div className="px-3 py-2 space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-fg-secondary">
+              <Terminal size={12} className="text-fg-muted" />
+              <span>Declared shell commands</span>
             </div>
             {proposedCommands && proposedCommands.length > 0 ? (
               <div
                 data-testid="preview-proposed-commands"
-                className="p-2.5 rounded-md bg-[#09090B] border border-white/[0.06] space-y-1 overflow-x-auto"
+                className="px-2.5 py-2 rounded-[4px] bg-canvas space-y-1 overflow-x-auto"
               >
                 {proposedCommands.map((cmd, idx) => (
-                  <div
-                    key={idx}
-                    className="font-mono text-[11px] text-[#F4F4F5] flex items-start gap-2"
-                  >
-                    <span className="text-[#FF6E42] select-none font-semibold">$</span>
-                    <code className="text-[#F4F4F5] whitespace-pre">{cmd}</code>
+                  <div key={idx} className="font-mono text-[11px] text-fg flex items-start gap-2">
+                    <span className="text-fg-muted select-none">$</span>
+                    <code className="whitespace-pre">{cmd}</code>
                   </div>
                 ))}
               </div>
             ) : (
-              <div
-                data-testid="preview-no-commands"
-                className="p-2 rounded-md bg-[#16161A] border border-white/[0.06] text-[11px] font-mono text-[#71717A] italic"
-              >
-                No specific shell commands declared in task payload
-              </div>
+              <p data-testid="preview-no-commands" className="text-[12px] text-fg-muted">
+                None declared in task payload.
+              </p>
             )}
           </div>
 
-          {/* Affected File Paths */}
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold text-[#A1A1AA] uppercase tracking-wide">
-              <FileCode size={12} className="text-[#A1A1AA]" />
-              <span>Declared File Paths:</span>
+          <div className="px-3 py-2 space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-fg-secondary">
+              <FileCode size={12} className="text-fg-muted" />
+              <span>Declared file paths</span>
             </div>
             {affectedFiles && affectedFiles.length > 0 ? (
               <ul
                 data-testid="preview-affected-files"
-                className="p-2.5 rounded-md bg-[#16161A] border border-white/[0.06] space-y-1 text-[11px] font-mono text-[#F4F4F5] max-h-36 overflow-y-auto"
+                className="space-y-1 text-[11px] font-mono text-fg max-h-36 overflow-y-auto"
               >
                 {affectedFiles.map((file, idx) => (
                   <li key={idx} className="flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#FF6E42] shrink-0" />
+                    <span className="w-1 h-1 rounded-full bg-fg-muted shrink-0" />
                     <span className="truncate">{file}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <div
-                data-testid="preview-no-files"
-                className="p-2 rounded-md bg-[#16161A] border border-white/[0.06] text-[11px] font-mono text-[#71717A] italic"
-              >
-                No specific file paths declared in task payload
-              </div>
+              <p data-testid="preview-no-files" className="text-[12px] text-fg-muted">
+                None declared in task payload.
+              </p>
             )}
           </div>
 
-          {/* Description & Scope */}
           {task.description && (
-            <div className="space-y-1 pt-1">
-              <span className="text-[10px] font-mono uppercase text-[#71717A] font-semibold">
-                Task Scope / Description:
+            <div className="px-3 py-2 space-y-1">
+              <span className="text-[11px] font-medium text-fg-secondary block">
+                Description
               </span>
-              <p className="text-[11px] text-[#F4F4F5] leading-relaxed bg-[#16161A] p-2.5 rounded-md border border-white/[0.06] whitespace-pre-wrap font-sans">
+              <p className="text-[12px] text-fg leading-relaxed whitespace-pre-wrap">
                 {task.description}
               </p>
             </div>
           )}
 
-          {/* Acceptance Criteria */}
           {task.acceptanceCriteria && task.acceptanceCriteria.length > 0 && (
-            <div className="space-y-1 pt-1">
-              <div className="flex items-center gap-1 text-[10px] font-mono uppercase text-[#71717A] font-semibold">
-                <ListChecks size={11} className="text-[#A1A1AA]" />
-                <span>Declared Acceptance Criteria:</span>
+            <div className="px-3 py-2 space-y-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-fg-secondary">
+                <ListChecks size={12} className="text-fg-muted" />
+                <span>Acceptance criteria</span>
               </div>
-              <ul className="text-[11px] text-[#A1A1AA] space-y-1 pl-1">
+              <ul className="text-[12px] text-fg space-y-1">
                 {task.acceptanceCriteria.map((criterion, idx) => (
                   <li key={idx} className="flex items-start gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] mt-1 shrink-0" />
-                    <span className="text-[#F4F4F5]">{criterion}</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-success mt-1.5 shrink-0" />
+                    <span>{criterion}</span>
                   </li>
                 ))}
               </ul>

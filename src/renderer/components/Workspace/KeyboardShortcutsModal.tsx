@@ -20,63 +20,79 @@ interface ShortcutCategory {
 
 const SHORTCUT_CATEGORIES: ShortcutCategory[] = [
   {
-    title: 'Workspace Navigation',
-    items: [
-      {
-        keys: ['1'],
-        description: 'Switch to Shared Conversation',
-        note: 'Center canvas',
-        icon: <MessageSquare size={13} className="text-[#A1A1AA]" />,
-      },
-      {
-        keys: ['2'],
-        description: 'Switch to Context Vault',
-        note: 'Project knowledge & decisions',
-        icon: <BookOpen size={13} className="text-[#A1A1AA]" />,
-      },
-      {
-        keys: ['3'],
-        description: 'Switch to Unified Timeline',
-        note: 'Chronological events & traces',
-        icon: <Clock size={13} className="text-[#A1A1AA]" />,
-      },
-    ],
-  },
-  {
-    title: 'Panels & Slide-Over Drawers',
+    title: 'Shell & Navigation',
     items: [
       {
         keys: ['Ctrl', 'B'],
-        description: 'Toggle ChatGPT Activity / Planner Panel',
-        note: 'Toggles sidebar in wide view or drawer in tiled/compact view',
-        icon: <Compass size={13} className="text-[#FF6E42]" />,
+        description: 'Toggle project & session sidebar',
+        note: 'Collapses or expands the left sidebar',
+        icon: <Compass size={13} className="text-accent" />,
       },
       {
-        keys: ['Esc'],
-        description: 'Close highest-priority open modal, diff viewer or drawer',
-        note: 'Dismisses active overlays without modifying state',
+        keys: ['Ctrl', 'I'],
+        description: 'Toggle Execution Inspector',
+        note: 'Also bound to Ctrl+J',
+        icon: <BookOpen size={13} className="text-fg-secondary" />,
+      },
+      {
+        keys: ['Ctrl', 'K'],
+        description: 'Search projects and sessions',
+        note: 'Opens and focuses sidebar filter input',
+        icon: <MessageSquare size={13} className="text-fg-secondary" />,
+      },
+      {
+        keys: ['Ctrl', ','],
+        description: 'Open Settings',
+        note: 'Projects, Antigravity, Desktop Commander, Bridge',
+        icon: <Clock size={13} className="text-fg-secondary" />,
       },
     ],
   },
   {
-    title: 'Task Execution & Guardrails',
+    title: 'Execution Inspector Tabs',
     items: [
+      {
+        keys: ['Ctrl', '1'],
+        description: 'Open Tasks tab in Inspector',
+      },
+      {
+        keys: ['Ctrl', '2'],
+        description: 'Open Changes tab in Inspector',
+      },
+      {
+        keys: ['Ctrl', '3'],
+        description: 'Open Context Vault tab in Inspector',
+      },
+      {
+        keys: ['Ctrl', '4'],
+        description: 'Open Activity tab in Inspector',
+      },
+    ],
+  },
+  {
+    title: 'Composer & Security Guardrails',
+    items: [
+      {
+        keys: ['Enter'],
+        description: 'Send instruction in focused composer',
+        note: 'Shift+Enter inserts a newline',
+      },
       {
         keys: ['Ctrl', 'Enter'],
         description: 'Approve & dispatch selected task awaiting approval',
         note: 'Strictly active only when a task is awaiting user approval',
-        icon: <Sparkles size={13} className="text-[#22C55E]" />,
+        icon: <Sparkles size={13} className="text-success" />,
       },
-    ],
-  },
-  {
-    title: 'Help & Reference',
-    items: [
+      {
+        keys: ['Esc'],
+        description: 'Close top modal, diff viewer, or inspector',
+        note: 'Dismisses active overlays before the inspector drawer',
+      },
       {
         keys: ['?'],
-        description: 'Open / close this keyboard shortcuts reference',
-        note: 'Shift + /',
-        icon: <Keyboard size={13} className="text-[#A1A1AA]" />,
+        description: 'Open or close keyboard shortcuts reference',
+        note: 'Shift + / outside text inputs',
+        icon: <Keyboard size={13} className="text-fg-secondary" />,
       },
     ],
   },
@@ -118,31 +134,31 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({ 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/80 backdrop-blur-xs p-4 animate-in fade-in duration-150 select-none"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 animate-in fade-in duration-150 select-none"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="shortcuts-dialog-title"
     >
       <div
-        className="w-full max-w-2xl bg-[#111113] border border-white/[0.11] rounded-xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden"
+        className="w-full max-w-2xl bg-sidebar border border-border rounded-[6px] flex flex-col max-h-[90vh] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-3.5 bg-[#16161A] border-b border-white/[0.06] flex items-center justify-between shrink-0">
+        <div className="px-5 py-3.5 bg-surface border-b border-border-subtle flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-[#1E1E24] text-[#FF6E42] border border-white/[0.06]">
+            <div className="p-1.5 rounded-[6px] bg-hover text-accent border border-border-subtle">
               <Keyboard size={16} />
             </div>
             <div>
               <h2
                 id="shortcuts-dialog-title"
-                className="text-xs font-bold font-mono tracking-wider uppercase text-[#F4F4F5]"
+                className="text-xs font-bold font-mono tracking-wider uppercase text-fg"
               >
                 Keyboard Shortcuts Reference
               </h2>
-              <p className="text-[11px] text-[#A1A1AA] font-mono">
-                Desktop developer ergonomics &bull; Omarchy Linux
+              <p className="text-[11px] text-fg-secondary font-mono">
+                Desktop developer ergonomics &bull; Local Workspace
               </p>
             </div>
           </div>
@@ -153,7 +169,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({ 
             onClick={onClose}
             aria-label="Close shortcuts reference"
             title="Close (Esc)"
-            className="p-1.5 rounded-lg text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] cursor-pointer"
+            className="p-1.5 rounded-[6px] text-fg-secondary hover:text-fg hover:bg-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 cursor-pointer"
           >
             <X size={16} />
           </button>
@@ -163,24 +179,24 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({ 
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {SHORTCUT_CATEGORIES.map((category) => (
             <div key={category.title} className="space-y-2">
-              <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#A1A1AA] flex items-center gap-1.5">
+              <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-fg-secondary flex items-center gap-1.5">
                 <span>{category.title}</span>
               </h3>
 
-              <div className="bg-[#16161A] rounded-lg border border-white/[0.06] divide-y divide-white/[0.06] overflow-hidden">
+              <div className="bg-surface rounded-[6px] border border-border-subtle divide-y divide-border-subtle overflow-hidden">
                 {category.items.map((item, idx) => (
                   <div
                     key={idx}
-                    className="px-3.5 py-2.5 flex items-center justify-between gap-4 hover:bg-[#1E1E24] transition-colors"
+                    className="px-3.5 py-2.5 flex items-center justify-between gap-4 hover:bg-hover transition-colors"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       {item.icon && <div className="shrink-0">{item.icon}</div>}
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[#F4F4F5] truncate">
+                        <div className="text-xs font-semibold text-fg truncate">
                           {item.description}
                         </div>
                         {item.note && (
-                          <div className="text-[10px] font-mono text-[#71717A] truncate">
+                          <div className="text-[10px] font-mono text-fg-muted truncate">
                             {item.note}
                           </div>
                         )}
@@ -190,8 +206,8 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({ 
                     <div className="flex items-center gap-1 shrink-0">
                       {item.keys.map((k, kIdx) => (
                         <React.Fragment key={kIdx}>
-                          {kIdx > 0 && <span className="text-xs text-[#71717A] font-mono">+</span>}
-                          <kbd className="inline-flex items-center justify-center min-w-[24px] px-2 py-1 text-[11px] font-mono font-bold text-[#F4F4F5] bg-[#111113] border border-white/[0.11] rounded">
+                          {kIdx > 0 && <span className="text-xs text-fg-muted font-mono">+</span>}
+                          <kbd className="inline-flex items-center justify-center min-w-[24px] px-2 py-1 text-[11px] font-mono font-bold text-fg bg-sidebar border border-border rounded">
                             {k}
                           </kbd>
                         </React.Fragment>
@@ -204,27 +220,27 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({ 
           ))}
 
           {/* Safety Guardrail Note */}
-          <div className="p-3 rounded-lg bg-[#16161A] border border-white/[0.06] flex items-start gap-2.5 text-xs">
-            <ShieldAlert size={15} className="text-[#F59E0B] shrink-0 mt-0.5" />
-            <div className="space-y-1 text-[#A1A1AA] text-[11px] leading-relaxed">
-              <span className="font-semibold text-[#F4F4F5] block">Typing &amp; Approval Safety Guardrails:</span>
+          <div className="p-3 rounded-[6px] bg-surface border border-border-subtle flex items-start gap-2.5 text-xs">
+            <ShieldAlert size={15} className="text-warning shrink-0 mt-0.5" />
+            <div className="space-y-1 text-fg-secondary text-[11px] leading-relaxed">
+              <span className="font-semibold text-fg block">Typing &amp; Approval Safety Guardrails:</span>
               <p>
                 Navigation and approval shortcuts are suspended while typing inside inputs, textareas, code editors, or
-                dialogs. Task approval with <kbd className="px-1 py-0.5 rounded bg-[#09090B] border border-white/[0.11] text-[#F4F4F5] font-mono text-[10px]">Ctrl+Enter</kbd> strictly executes only when an active task is in the awaiting-approval state.
+                dialogs. Task approval with <kbd className="px-1 py-0.5 rounded bg-canvas border border-border text-fg font-mono text-[10px]">Ctrl+Enter</kbd> strictly executes only when an active task is in the awaiting-approval state.
               </p>
             </div>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 bg-[#16161A] border-t border-white/[0.06] flex items-center justify-between shrink-0">
-          <span className="text-[11px] text-[#71717A] font-mono">
-            Press <kbd className="px-1.5 py-0.5 rounded bg-[#111113] text-[#F4F4F5] border border-white/[0.11] text-[10px]">Esc</kbd> anytime to close
+        <div className="px-5 py-3 bg-surface border-t border-border-subtle flex items-center justify-between shrink-0">
+          <span className="text-[11px] text-fg-muted font-mono">
+            Press <kbd className="px-1.5 py-0.5 rounded bg-sidebar text-fg border border-border text-[10px]">Esc</kbd> anytime to close
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-[#FF6E42] hover:bg-[#ff825c] text-[#09090B] text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] cursor-pointer"
+            className="px-4 py-1.5 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 cursor-pointer"
           >
             Done
           </button>

@@ -1,1320 +1,1006 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import {
-  Compass,
-  Sparkles,
-  ShieldCheck,
-  Plus,
-  RefreshCw,
-  FolderGit2,
-  BookOpen,
-  Clock,
-  Wrench,
-  ShieldAlert,
-  Maximize2,
-  Minimize2,
-  X,
-  Keyboard,
-  MoreHorizontal,
-  Radio,
-} from 'lucide-react';
-import type {
-  Project,
-  Session,
-  Task,
-  BridgeStatusInfo,
-  SessionBridgePaths,
-} from '../../../shared/types.js';
-import { WorkspaceSidebarTree } from './WorkspaceSidebarTree.js';
-import { DirectoryAccessDiagnostic } from './DirectoryAccessDiagnostic.js';
-import { SharedConversationPanel } from './SharedConversationPanel.js';
-import { ChatGptActivityPanel } from './ChatGptActivityPanel.js';
-import { AntigravityExecutionPanel } from './AntigravityExecutionPanel.js';
-import { ContextVaultPanel } from './ContextVaultPanel.js';
-import { UnifiedTimelinePanel } from './UnifiedTimelinePanel.js';
-import { ReliabilityModal } from './ReliabilityModal.js';
-import { SecurityModal } from './SecurityModal.js';
+import React, { useState, useEffect, useRef, useCallback, useContext } from 'react';
+import type { EventItem, Message, Project, Session, SessionStatus, Task, AntigravityUiEvent } from '../../../shared/types.js';
+import { TopBar } from './TopBar.js';
+import { UnifiedSidebar } from './UnifiedSidebar.js';
+import { ConversationStream, type StreamEventEntry } from './ConversationStream.js';
+import { UnifiedComposer, type ComposerRecipient } from './UnifiedComposer.js';
+import { ExecutionInspector, type InspectorTab } from './ExecutionInspector.js';
+import { StatusBar } from './StatusBar.js';
+import { GitDiffViewer } from './GitDiffViewer.js';
 import { KeyboardShortcutsModal } from './KeyboardShortcutsModal.js';
-import { useTaskUndoManager } from '../../hooks/useTaskUndoManager.js';
-import { useSystemStatus } from '../../hooks/useSystemStatus.js';
+import {
+  ConfirmActionModal,
+  EditProjectModal,
+  NewProjectModal,
+  NewSessionModal,
+  RenameSessionModal,
+} from './WorkspaceModals.js';
+import { SettingsView, type SettingsSection } from '../Settings/SettingsView.js';
+import { OnboardingFlow } from '../Onboarding/OnboardingFlow.js';
 import { UndoNotificationBanner } from '../Safety/UndoNotificationBanner.js';
+import { ErrorBanner } from '../ui';
+import { useTaskUndoManager } from '../../hooks/useTaskUndoManager.js';
+import { useWorkspaceData } from '../../hooks/useWorkspaceData.js';
+import { useSystemStatus, SystemStatusContext, SystemStatusProvider } from '../../hooks/useSystemStatus.js';
+import { hasStoredOnboardingDecision, useAppPreferences } from '../../hooks/useAppPreferences.js';
 import { isEditableTarget } from '../../utils/keyboardUtils.js';
-import { SessionSelector } from '../ui/SessionSelector.js';
-import { CopyableMonoChip } from '../ui/CopyableMonoChip.js';
 
-interface CollaborationWorkspaceProps {
-  isFocusMode?: boolean;
-  onToggleFocusMode?: () => void;
-  centerView?: 'conversation' | 'context' | 'timeline';
-  onCenterViewChange?: (view: 'conversation' | 'context' | 'timeline') => void;
+const STORAGE_KEYS = {
+  sidebarWidth: 'knot.ui.sidebarWidth',
+  sidebarCollapsed: 'knot.ui.sidebarCollapsed',
+  inspectorOpen: 'knot.ui.inspectorOpen',
+  inspectorTab: 'knot.ui.inspectorTab',
+  recipient: 'knot.ui.composerRecipient',
+} as const;
+
+function readBoolPref(key: string, fallback: boolean): boolean {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
 }
 
-export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = ({
-  isFocusMode: externalFocusMode,
-  onToggleFocusMode: externalToggleFocusMode,
-  centerView: externalCenterView,
-  onCenterViewChange: externalCenterViewChange,
+function readStringPref<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw && (allowed as readonly string[]).includes(raw)) return raw as T;
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+}
+
+function readNumberPref(key: string, min: number, max: number, fallback: number): number {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed)) return Math.min(max, Math.max(min, parsed));
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+}
+
+function writePref(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export interface CollaborationWorkspaceProps {
+  initialSettingsView?: boolean;
+  initialSettingsSection?: SettingsSection;
+  initialOnboarding?: boolean;
+}
+
+/**
+ * Unified Phase 5–6 desktop workspace shell:
+ * Onboarding (first run) -> Conversation-first Workspace -> Centralized Settings.
+ */
+const CollaborationWorkspaceShell: React.FC<CollaborationWorkspaceProps> = ({
+  initialSettingsView = false,
+  initialSettingsSection = 'general',
+  initialOnboarding = false,
 }) => {
-  const { setBridgeStatus: setGlobalBridgeStatus, setTrackedSessionId } = useSystemStatus({
-    passive: true,
-  });
+  const {
+    projects,
+    sessionsByProject,
+    tasksBySession,
+    tasksBySessionRef,
+    selectedProject,
+    selectedSession,
+    unresolvedConflictsCount,
+    workspaceError,
+    hasLoadedProjects,
+    setWorkspaceError,
+    updateSelectedProject,
+    updateSelectedSession,
+    clearSessionPaths,
+    selectSession,
+    loadWorkspaceData,
+    applyProjectUpdate,
+  } = useWorkspaceData();
 
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [sessionsByProject, setSessionsByProject] = useState<Map<string, Session[]>>(new Map());
-  const [tasksBySession, setTasksBySession] = useState<Map<string, Task[]>>(new Map());
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
-  const [selectedSession, setSelectedSession] = useState<Session | null>(null);
-  const [sessionPaths, setSessionPaths] = useState<SessionBridgePaths | null>(null);
-  const [bridgeStatus, setBridgeStatus] = useState<BridgeStatusInfo | null>(null);
+  const { desktopCommanderRaw, antigravity, chatgptBridge, activeRepoLabel } = useSystemStatus();
+  const { preferences, updatePreference, resetOnboarding } = useAppPreferences();
 
-  // Synchronous refs to prevent stale closure loops across async IPC events
-  const selectedProjectRef = useRef<Project | null>(null);
-  const selectedSessionRef = useRef<Session | null>(null);
-  const hasAutoSelectedRef = useRef<boolean>(false);
-  const isFetchingWorkspaceRef = useRef<boolean>(false);
-  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Window size tracking for responsive desktop tiling (e.g. ~960px half-screen on 1080p)
-  const [windowWidth, setWindowWidth] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth : 1400
+  // Layout & persistent panel preferences
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() =>
+    readNumberPref(STORAGE_KEYS.sidebarWidth, 180, 360, 232)
+  );
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() =>
+    readBoolPref(STORAGE_KEYS.sidebarCollapsed, false)
+  );
+  const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(() =>
+    readBoolPref(STORAGE_KEYS.inspectorOpen, false)
+  );
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>(() =>
+    readStringPref(STORAGE_KEYS.inspectorTab, ['tasks', 'changes', 'context', 'activity'] as const, 'tasks')
+  );
+  const [recipient, setRecipient] = useState<ComposerRecipient>(() =>
+    readStringPref(STORAGE_KEYS.recipient, ['chatgpt', 'antigravity'] as const, preferences.defaultRecipient)
   );
 
+  // Settings / view routing & onboarding state
+  const [isSettingsView, setIsSettingsView] = useState(initialSettingsView);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>(initialSettingsSection);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [forceOnboarding, setForceOnboarding] = useState(initialOnboarding);
+
+  // Returning-user safeguard: existing installations skip automatic first-run onboarding silently
   useEffect(() => {
-    const handleResize = () => setWindowWidth(window.innerWidth);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  const isCompact = windowWidth < 1280;
-
-  // Focus mode state
-  const [internalFocusMode, setInternalFocusMode] = useState(false);
-  const isFocusMode = externalFocusMode !== undefined ? externalFocusMode : internalFocusMode;
-  const toggleFocusMode = () => {
-    if (externalToggleFocusMode) {
-      externalToggleFocusMode();
-    } else {
-      setInternalFocusMode((prev) => !prev);
+    if (hasLoadedProjects && projects.length > 0 && !preferences.onboardingCompleted && !hasStoredOnboardingDecision()) {
+      updatePreference('onboardingCompleted', true);
     }
-  };
+  }, [hasLoadedProjects, projects.length, preferences.onboardingCompleted, updatePreference]);
 
-  // Panel display toggles
-  const [showProjectTree, setShowProjectTree] = useState(() => {
-    return typeof window !== 'undefined' ? window.innerWidth >= 1280 : true;
-  });
-  const [showLeftActivity, setShowLeftActivity] = useState(true);
-  const [showRightExecution, setShowRightExecution] = useState(true);
-  const [showDiagnostic, setShowDiagnostic] = useState(false);
-  const [showUtilitiesMenu, setShowUtilitiesMenu] = useState(false);
-
-  // Compact drawer state ('none' | 'projects' | 'activity' | 'execution')
-  const [compactDrawer, setCompactDrawer] = useState<
-    'none' | 'projects' | 'activity' | 'execution'
-  >('none');
-
-  // View state: conversation vs context vault vs unified timeline
-  const [internalCenterView, setInternalCenterView] = useState<
-    'conversation' | 'context' | 'timeline'
-  >('conversation');
-  const centerView = externalCenterView !== undefined ? externalCenterView : internalCenterView;
-  const setCenterView = useCallback(
-    (view: 'conversation' | 'context' | 'timeline') => {
-      if (externalCenterViewChange) {
-        externalCenterViewChange(view);
-      } else {
-        setInternalCenterView(view);
-      }
-    },
-    [externalCenterViewChange]
+  const shouldAutoOnboard = Boolean(
+    hasLoadedProjects &&
+      projects.length === 0 &&
+      !preferences.onboardingCompleted &&
+      !hasStoredOnboardingDecision() &&
+      typeof window !== 'undefined' &&
+      Boolean(window.knotApi?.environment?.check)
   );
 
-  const [selectedTimelineTaskId, setSelectedTimelineTaskId] = useState<string | null>(null);
-  const [unresolvedConflictsCount, setUnresolvedConflictsCount] = useState(0);
+  const showOnboarding = !isSettingsView && (forceOnboarding || shouldAutoOnboard);
 
-  // Modals
+  // Active conversation data (messages, events, live stream)
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [events, setEvents] = useState<EventItem[]>([]);
+  const [streamEvents, setStreamEvents] = useState<StreamEventEntry[]>([]);
+  const [conversationLoading, setConversationLoading] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [composerError, setComposerError] = useState<string | null>(null);
+
+  // Modals & selection
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [selectedTimelineTaskId] = useState<string | null>(null);
+  const [diffModalTaskId, setDiffModalTaskId] = useState<string | null>(null);
+  const [isApprovingTask, setIsApprovingTask] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const [showNewProjectModal, setShowNewProjectModal] = useState(false);
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [showNewSessionModal, setShowNewSessionModal] = useState(false);
-  const [showReliabilityModal, setShowReliabilityModal] = useState(false);
-  const [showSecurityModal, setShowSecurityModal] = useState(false);
+  const [renamingSession, setRenamingSession] = useState<{ project: Project; session: Session } | null>(null);
+  const [confirmArchive, setConfirmArchive] = useState<
+    | { kind: 'project'; project: Project }
+    | { kind: 'session'; project: Project; session: Session }
+    | null
+  >(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const [modalProjectName, setModalProjectName] = useState('');
   const [modalRepoPath, setModalRepoPath] = useState('');
   const [modalSessionTitle, setModalSessionTitle] = useState('');
   const [targetProjectForSession, setTargetProjectForSession] = useState<Project | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
 
-  // Task selection & approval refs/state for Ctrl+Enter
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const [isApprovingTask, setIsApprovingTask] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const executionApproveHandlerRef = useRef<((taskId: string) => Promise<void>) | null>(null);
+  const conversationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Focus restoration refs
-  const activityToggleBtnRef = useRef<HTMLButtonElement | null>(null);
-  const executionToggleBtnRef = useRef<HTMLButtonElement | null>(null);
-  const projectsToggleBtnRef = useRef<HTMLButtonElement | null>(null);
-  const utilitiesBtnRef = useRef<HTMLButtonElement | null>(null);
-  const utilitiesMenuRef = useRef<HTMLDivElement | null>(null);
+  // Persist prefs
+  useEffect(() => writePref(STORAGE_KEYS.sidebarWidth, String(sidebarWidth)), [sidebarWidth]);
+  useEffect(() => writePref(STORAGE_KEYS.sidebarCollapsed, String(isSidebarCollapsed)), [isSidebarCollapsed]);
+  useEffect(() => writePref(STORAGE_KEYS.inspectorOpen, String(isInspectorOpen)), [isInspectorOpen]);
+  useEffect(() => writePref(STORAGE_KEYS.inspectorTab, inspectorTab), [inspectorTab]);
+  useEffect(() => writePref(STORAGE_KEYS.recipient, recipient), [recipient]);
 
-  const updateSelectedProject = (p: Project | null) => {
-    selectedProjectRef.current = p;
-    setSelectedProject(p);
-  };
+  // Collapse secondary panes cleanly on narrow windows
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth < 1080) {
+        setIsInspectorOpen(false);
+      }
+      if (window.innerWidth < 900) {
+        setIsSidebarCollapsed(true);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
-  const updateSelectedSession = (s: Session | null) => {
-    selectedSessionRef.current = s;
-    setSelectedSession(s);
-    setTrackedSessionId(s?.id ?? null);
-  };
-
-  const selectSession = async (project: Project, session: Session) => {
+  const loadConversation = useCallback(async (sessionId: string) => {
     if (!window.knotApi) return;
+    setConversationLoading(true);
+    try {
+      const [msgList, evtList] = await Promise.all([
+        window.knotApi.messages.list(sessionId),
+        window.knotApi.events.list(sessionId),
+      ]);
+      setMessages(msgList || []);
+      setEvents(evtList || []);
+    } catch (err) {
+      setWorkspaceError(`Failed to load conversation: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setConversationLoading(false);
+    }
+  }, [setWorkspaceError]);
 
-    const isAlreadyActive =
-      selectedProjectRef.current?.id === project.id &&
-      selectedSessionRef.current?.id === session.id &&
-      sessionPaths !== null;
+  const scheduleConversationRefresh = useCallback(() => {
+    if (!selectedSession?.id) return;
+    if (conversationTimerRef.current) clearTimeout(conversationTimerRef.current);
+    const sid = selectedSession.id;
+    conversationTimerRef.current = setTimeout(() => {
+      void loadConversation(sid);
+    }, 120);
+  }, [selectedSession?.id, loadConversation]);
 
-    updateSelectedProject(project);
-    updateSelectedSession(session);
-
-    if (isAlreadyActive) {
+  // Load messages + events and subscribe cleanly per session
+  useEffect(() => {
+    setStreamEvents([]);
+    setComposerError(null);
+    if (!selectedSession?.id) {
+      setMessages([]);
+      setEvents([]);
       return;
     }
 
-    try {
-      const paths = await window.knotApi.bridge.initSessionBridge(project.id, session.id);
-      setSessionPaths(paths);
-      const status = await window.knotApi.bridge.getStatus(session.id);
-      setBridgeStatus(status);
-      setGlobalBridgeStatus(status);
-    } catch (err) {
-      console.error('[CollaborationWorkspace] Error initializing session bridge:', err);
-    }
-  };
-
-  const handleSelectSession = (project: Project, session: Session) => {
-    selectSession(project, session);
-    if (isCompact || isFocusMode) {
-      setCompactDrawer('none');
-    }
-  };
-
-  const handleProjectDropdownChange = (projectId: string) => {
-    const project = projects.find((p) => p.id === projectId);
-    if (!project) return;
-    const projectSessions = sessionsByProject.get(project.id) || [];
-    if (projectSessions.length > 0) {
-      handleSelectSession(project, projectSessions[0]);
-    } else {
-      updateSelectedProject(project);
-      updateSelectedSession(null);
-      setSessionPaths(null);
-    }
-  };
-
-  const handleSessionDropdownChange = (sessionId: string) => {
-    if (!selectedProject) return;
-    const projectSessions = sessionsByProject.get(selectedProject.id) || [];
-    const session = projectSessions.find((s) => s.id === sessionId);
-    if (session) {
-      handleSelectSession(selectedProject, session);
-    }
-  };
-
-  // Close utilities menu on outside click
-  useEffect(() => {
-    if (!showUtilitiesMenu) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        utilitiesMenuRef.current &&
-        !utilitiesMenuRef.current.contains(e.target as Node)
-      ) {
-        setShowUtilitiesMenu(false);
-      }
-    };
-    window.addEventListener('mousedown', handleClickOutside);
-    return () => window.removeEventListener('mousedown', handleClickOutside);
-  }, [showUtilitiesMenu]);
-
-  // Load all workspace projects, sessions, tasks, and conflicts
-  const loadWorkspaceData = useCallback(async () => {
-    if (!window.knotApi || isFetchingWorkspaceRef.current) return;
-
-    isFetchingWorkspaceRef.current = true;
-    try {
-      const projectList = await window.knotApi.projects.list();
-      setProjects(projectList);
-
-      const sessionMap = new Map<string, Session[]>();
-      const taskMap = new Map<string, Task[]>();
-
-      for (const p of projectList) {
-        const sList = await window.knotApi.sessions.list(p.id);
-        sessionMap.set(p.id, sList);
-
-        for (const s of sList) {
-          const tList = await window.knotApi.orchestration.listTasks(s.id);
-          taskMap.set(s.id, tList);
-        }
-      }
-
-      setSessionsByProject(sessionMap);
-      setTasksBySession(taskMap);
-
-      if (!hasAutoSelectedRef.current) {
-        let firstS: { p: Project; s: Session } | null = null;
-        for (const p of projectList) {
-          const sList = sessionMap.get(p.id) || [];
-          if (sList.length > 0) {
-            firstS = { p, s: sList[0] };
-            break;
-          }
-        }
-
-        if (firstS) {
-          hasAutoSelectedRef.current = true;
-          selectSession(firstS.p, firstS.s);
-        }
-      }
-
-      if (selectedSessionRef.current) {
-        try {
-          const conflicts = await window.knotApi.context.listConflicts(
-            selectedSessionRef.current.id
-          );
-          const unresolved = conflicts.filter((c) => !c.resolvedAt);
-          setUnresolvedConflictsCount(unresolved.length);
-        } catch {
-          // Context API optional fallback
-        }
-      }
-    } catch (err) {
-      console.error('[CollaborationWorkspace] Failed to load workspace data:', err);
-    } finally {
-      isFetchingWorkspaceRef.current = false;
-    }
-  }, []);
-
-  const triggerDebouncedLoad = useCallback(() => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
-    debounceTimerRef.current = setTimeout(() => {
-      loadWorkspaceData();
-    }, 150);
-  }, [loadWorkspaceData]);
-
-  useEffect(() => {
-    loadWorkspaceData();
+    void loadConversation(selectedSession.id);
 
     if (!window.knotApi) return;
 
-    const unlistenBridge = window.knotApi.bridge.onEvent((evt) => {
-      if (
-        evt.type === 'message-received' ||
-        evt.type === 'message-published' ||
-        evt.type === 'message-rejected' ||
-        evt.type === 'activity-received' ||
-        evt.type === 'task-assignment-received' ||
-        evt.type === 'workspace-index-updated' ||
-        evt.type === 'context-updated'
-      ) {
-        triggerDebouncedLoad();
-      }
+    const unBridge = window.knotApi.bridge.onEvent(() => {
+      scheduleConversationRefresh();
     });
-
-    const unlistenStatus = window.knotApi.onStatusChange((_newStatus) => {
-      if (selectedSessionRef.current) {
-        window.knotApi!.bridge
-          .getStatus(selectedSessionRef.current.id)
-          .then((st) => {
-            setBridgeStatus(st);
-            setGlobalBridgeStatus(st);
-          })
-          .catch(() => {});
+    const unOrch = window.knotApi.orchestration.onEvent(() => {
+      scheduleConversationRefresh();
+    });
+    const unAgy = window.knotApi.antigravity.onEvent((evt: AntigravityUiEvent) => {
+      if (evt.sessionId !== selectedSession.id) return;
+      if (evt.type === 'turn_completed' || evt.type === 'status_changed') {
+        if (evt.type === 'turn_completed') {
+          setStreamEvents([]);
+        }
+        scheduleConversationRefresh();
+      } else {
+        setStreamEvents((prev) => [
+          ...prev.slice(-49),
+          { type: evt.type, timestamp: evt.timestamp, data: evt.data },
+        ]);
       }
     });
 
     return () => {
-      unlistenBridge();
-      unlistenStatus();
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
+      if (conversationTimerRef.current) clearTimeout(conversationTimerRef.current);
+      unBridge();
+      unOrch();
+      unAgy();
     };
-  }, [loadWorkspaceData, triggerDebouncedLoad, setGlobalBridgeStatus]);
+  }, [selectedSession?.id, loadConversation, scheduleConversationRefresh, loadWorkspaceData]);
 
-  // Active session tasks and current effective task selection
+  // Sidebar drag resizing
+  const handleResizeStart = useCallback((startX: number) => {
+    const startWidth = sidebarWidth;
+    const onMove = (e: MouseEvent) => {
+      const next = Math.min(360, Math.max(180, startWidth + (e.clientX - startX)));
+      setSidebarWidth(next);
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  }, [sidebarWidth]);
+
+  // Active session tasks & safety undo manager
   const activeSessionTasks = selectedSession ? tasksBySession.get(selectedSession.id) || [] : [];
+  const pendingApprovalCount = activeSessionTasks.filter((t) => t.status === 'awaiting_approval').length;
+  const activeTaskCount = activeSessionTasks.filter((t) =>
+    ['queued', 'awaiting_approval', 'approved', 'running'].includes(t.status)
+  ).length;
+  const runningTask = activeSessionTasks.find((t) => t.status === 'running') || null;
   const effectiveSelectedTaskId =
     selectedTaskId && activeSessionTasks.some((t) => t.id === selectedTaskId)
       ? selectedTaskId
       : activeSessionTasks.find((t) => t.status === 'awaiting_approval')?.id ||
-        activeSessionTasks.find((t) => t.status === 'running')?.id ||
+        runningTask?.id ||
         activeSessionTasks[0]?.id ||
         null;
 
-  // 3-second undo manager for task cancellation and rejection
-  const {
-    pendingActions,
-    scheduleAction,
-    undoAction,
-    isTaskPending,
-    getPendingAction,
-  } = useTaskUndoManager(async (taskId, actionType) => {
-    if (!window.knotApi) return;
-    try {
-      const currentTask = activeSessionTasks.find((t) => t.id === taskId);
-      if (currentTask && ['succeeded', 'failed', 'cancelled'].includes(currentTask.status)) {
-        return;
+  const { pendingActions, scheduleAction, undoAction, isTaskPending, getPendingAction } =
+    useTaskUndoManager(async (taskId, actionType) => {
+      if (!window.knotApi) return;
+      try {
+        let currentTask: Task | undefined;
+        for (const list of tasksBySessionRef.current.values()) {
+          const match = list.find((t) => t.id === taskId);
+          if (match) {
+            currentTask = match;
+            break;
+          }
+        }
+        if (currentTask && ['succeeded', 'failed', 'cancelled'].includes(currentTask.status)) return;
+
+        if (actionType === 'cancel') {
+          await window.knotApi.orchestration.cancelTask(taskId, 'Cancelled by user');
+        } else {
+          await window.knotApi.orchestration.rejectTask(taskId, 'Rejected by user');
+        }
+        await loadWorkspaceData();
+        if (selectedSession) await loadConversation(selectedSession.id);
+      } catch (err) {
+        setWorkspaceError(`Failed to ${actionType} task: ${err instanceof Error ? err.message : String(err)}`);
       }
+    });
 
-      if (actionType === 'cancel') {
-        await window.knotApi.orchestration.cancelTask(taskId, 'Cancelled by user');
-      } else {
-        await window.knotApi.orchestration.rejectTask(taskId, 'Rejected by user');
-      }
-      await loadWorkspaceData();
-    } catch (err) {
-      console.error(
-        `[CollaborationWorkspace] Failed executing deferred ${actionType} for ${taskId}:`,
-        err
-      );
-    }
-  });
+  const handleApproveTask = useCallback(async (taskId: string) => {
+    if (isApprovingTask || !window.knotApi) return;
+    const pending = getPendingAction(taskId);
+    if (pending && pending.actionType === 'reject') return;
 
-  // Task approval handler for Ctrl+Enter
-  const handleApproveSelectedTask = useCallback(async () => {
-    if (isApprovingTask || !effectiveSelectedTaskId) return;
-
-    const pending = getPendingAction(effectiveSelectedTaskId);
-    if (pending && pending.actionType === 'reject') {
-      return;
-    }
-
-    const targetTask = activeSessionTasks.find((t) => t.id === effectiveSelectedTaskId);
-    if (!targetTask || targetTask.status !== 'awaiting_approval') {
-      return;
-    }
+    const targetTask = activeSessionTasks.find((t) => t.id === taskId);
+    if (!targetTask || targetTask.status !== 'awaiting_approval') return;
 
     setIsApprovingTask(true);
+    setWorkspaceError(null);
     try {
       if (executionApproveHandlerRef.current) {
-        await executionApproveHandlerRef.current(targetTask.id);
-      } else if (window.knotApi) {
-        await window.knotApi.orchestration.approveTask(targetTask.id);
-        await loadWorkspaceData();
+        await executionApproveHandlerRef.current(taskId);
+      } else {
+        await window.knotApi.orchestration.approveTask(taskId);
       }
+      await loadWorkspaceData();
+      if (selectedSession) await loadConversation(selectedSession.id);
     } catch (err) {
-      console.error('[CollaborationWorkspace] Error approving task via keyboard shortcut:', err);
+      setWorkspaceError(`Failed to approve task: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setIsApprovingTask(false);
     }
-  }, [
-    isApprovingTask,
-    effectiveSelectedTaskId,
-    activeSessionTasks,
-    loadWorkspaceData,
-    getPendingAction,
-  ]);
+  }, [isApprovingTask, getPendingAction, activeSessionTasks, loadWorkspaceData, selectedSession, loadConversation, setWorkspaceError]);
 
-  // Global Keyboard Shortcuts Listener
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat) return;
+  const handleRetryTask = useCallback(async (taskId: string) => {
+    if (!window.knotApi) return;
+    setWorkspaceError(null);
+    try {
+      await window.knotApi.orchestration.retryTask(taskId);
+      await loadWorkspaceData();
+      if (selectedSession) await loadConversation(selectedSession.id);
+    } catch (err) {
+      setWorkspaceError(`Failed to retry task: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }, [loadWorkspaceData, selectedSession, loadConversation, setWorkspaceError]);
 
-      if (e.key === 'Escape') {
-        if (showShortcutsModal) {
-          e.preventDefault();
-          setShowShortcutsModal(false);
-          utilitiesBtnRef.current?.focus();
-          return;
-        }
-        if (showNewSessionModal) {
-          e.preventDefault();
-          setShowNewSessionModal(false);
-          return;
-        }
-        if (showNewProjectModal) {
-          e.preventDefault();
-          setShowNewProjectModal(false);
-          return;
-        }
-        if (showReliabilityModal) {
-          e.preventDefault();
-          setShowReliabilityModal(false);
-          utilitiesBtnRef.current?.focus();
-          return;
-        }
-        if (showSecurityModal) {
-          e.preventDefault();
-          setShowSecurityModal(false);
-          utilitiesBtnRef.current?.focus();
-          return;
-        }
-        if (showUtilitiesMenu) {
-          e.preventDefault();
-          setShowUtilitiesMenu(false);
-          utilitiesBtnRef.current?.focus();
-          return;
-        }
-        if (compactDrawer !== 'none') {
-          e.preventDefault();
-          const prevDrawer = compactDrawer;
-          setCompactDrawer('none');
-          if (prevDrawer === 'projects') projectsToggleBtnRef.current?.focus();
-          else if (prevDrawer === 'activity') activityToggleBtnRef.current?.focus();
-          else if (prevDrawer === 'execution') executionToggleBtnRef.current?.focus();
-          return;
-        }
-        return;
+  const handleCancelActiveExecution = useCallback(async () => {
+    if (!window.knotApi || !selectedSession) return;
+    try {
+      if (runningTask) {
+        scheduleAction(runningTask, 'cancel');
+      } else if (streamEvents.length > 0) {
+        await window.knotApi.antigravity.interrupt(selectedSession.id);
       }
+    } catch (err) {
+      setComposerError(err instanceof Error ? err.message : String(err));
+    }
+  }, [selectedSession, runningTask, streamEvents.length, scheduleAction]);
 
-      if (isEditableTarget(e.target)) {
-        return;
+  const handleSendInstruction = useCallback(async (text: string, target: ComposerRecipient): Promise<boolean> => {
+    if (!window.knotApi || !selectedProject || !selectedSession) return false;
+    setIsSending(true);
+    setComposerError(null);
+    try {
+      if (target === 'chatgpt') {
+        await window.knotApi.bridge.sendMessage(selectedProject.id, selectedSession.id, text);
+      } else {
+        await window.knotApi.messages.append({
+          sessionId: selectedSession.id,
+          sender: 'user',
+          recipient: 'antigravity',
+          contentMarkdown: text,
+        });
+        await window.knotApi.antigravity.sendMessage(selectedSession.id, text);
       }
+      await loadConversation(selectedSession.id);
+      await loadWorkspaceData();
+      return true;
+    } catch (err) {
+      setComposerError(err instanceof Error ? err.message : String(err));
+      return false;
+    } finally {
+      setIsSending(false);
+    }
+  }, [selectedProject, selectedSession, loadConversation, loadWorkspaceData]);
 
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        e.preventDefault();
-        handleApproveSelectedTask();
-        return;
-      }
-
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'b' || e.key === 'B')) {
-        e.preventDefault();
-        if (isCompact || isFocusMode) {
-          setCompactDrawer((prev) => {
-            const next = prev === 'activity' ? 'none' : 'activity';
-            if (next === 'none') activityToggleBtnRef.current?.focus();
-            return next;
-          });
-        } else {
-          setShowLeftActivity((prev) => !prev);
-        }
-        return;
-      }
-
-      if (e.ctrlKey || e.altKey || e.metaKey) {
-        return;
-      }
-
-      if (e.key === '1') {
-        e.preventDefault();
-        setCenterView('conversation');
-        return;
-      }
-
-      if (e.key === '2') {
-        e.preventDefault();
-        setCenterView('context');
-        return;
-      }
-
-      if (e.key === '3') {
-        e.preventDefault();
-        setCenterView('timeline');
-        return;
-      }
-
-      if (e.key === '?') {
-        e.preventDefault();
-        setShowShortcutsModal((prev) => !prev);
-        return;
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
-    isCompact,
-    isFocusMode,
-    showShortcutsModal,
-    showNewSessionModal,
-    showNewProjectModal,
-    showReliabilityModal,
-    showSecurityModal,
-    showUtilitiesMenu,
-    compactDrawer,
-    handleApproveSelectedTask,
-    setCenterView,
-  ]);
+  // Project / session modals
+  const handleSelectDirectory = async () => {
+    if (!window.knotApi?.projects?.selectDirectory) return;
+    try {
+      const selected = await window.knotApi.projects.selectDirectory();
+      if (selected) setModalRepoPath(selected);
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!window.knotApi || !modalProjectName.trim()) return;
-
+    if (!window.knotApi || !modalProjectName.trim()) {
+      setModalError('Project name is required.');
+      return;
+    }
     try {
-      const p = await window.knotApi.projects.create({
+      const created = await window.knotApi.projects.create({
         name: modalProjectName.trim(),
         repositoryPath: modalRepoPath.trim() || undefined,
       });
-
+      setShowNewProjectModal(false);
       setModalProjectName('');
       setModalRepoPath('');
-      setShowNewProjectModal(false);
-
-      const s = await window.knotApi.sessions.create({
-        projectId: p.id,
-        title: 'Initial Session',
-      });
-
+      setModalError(null);
+      updateSelectedProject(created);
+      updateSelectedSession(null);
+      clearSessionPaths();
       await loadWorkspaceData();
-      selectSession(p, s);
     } catch (err) {
-      console.error('[CollaborationWorkspace] Failed to create project:', err);
+      setModalError(err instanceof Error ? err.message : String(err));
     }
   };
 
   const handleCreateSession = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!window.knotApi || !targetProjectForSession || !modalSessionTitle.trim()) return;
-
+    const project = targetProjectForSession || selectedProject;
+    if (!window.knotApi || !project || !modalSessionTitle.trim()) {
+      setModalError('Session title is required.');
+      return;
+    }
     try {
-      const s = await window.knotApi.sessions.create({
-        projectId: targetProjectForSession.id,
+      const created = await window.knotApi.sessions.create({
+        projectId: project.id,
         title: modalSessionTitle.trim(),
       });
-
-      setModalSessionTitle('');
-      setTargetProjectForSession(null);
       setShowNewSessionModal(false);
-
+      setModalSessionTitle('');
+      setModalError(null);
+      setIsSettingsView(false);
       await loadWorkspaceData();
-      selectSession(targetProjectForSession, s);
+      void selectSession(project, created);
     } catch (err) {
-      console.error('[CollaborationWorkspace] Failed to create session:', err);
+      setModalError(err instanceof Error ? err.message : String(err));
     }
   };
 
-  const handleSelectDirectory = async () => {
+  const handleArchiveProject = async (project: Project) => {
+    if (!window.knotApi) return;
+    setConfirmLoading(true);
+    try {
+      await window.knotApi.projects.archive(project.id);
+      if (selectedProject?.id === project.id) {
+        updateSelectedProject(null);
+        updateSelectedSession(null);
+        clearSessionPaths();
+      }
+      setConfirmArchive(null);
+      await loadWorkspaceData();
+    } catch (err) {
+      setWorkspaceError(`Failed to archive project: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setConfirmLoading(false);
+    }
+  };
+
+  const handleSaveEditedProject = async (projectId: string, name: string, repoPath: string) => {
+    if (!window.knotApi) return;
+    setModalError(null);
+    try {
+      const updated = await window.knotApi.projects.update(projectId, {
+        name,
+        repositoryPath: repoPath || null,
+      });
+      if (selectedProject?.id === updated.id) {
+        applyProjectUpdate(updated);
+      }
+      setEditingProject(null);
+      await loadWorkspaceData();
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleUnarchiveProject = async (project: Project) => {
     if (!window.knotApi) return;
     try {
-      const dir = await window.knotApi.projects.selectDirectory();
-      if (dir) {
-        setModalRepoPath(dir);
+      const restored = await window.knotApi.projects.unarchive(project.id);
+      if (!selectedProject) {
+        updateSelectedProject(restored);
       }
+      await loadWorkspaceData();
     } catch (err) {
-      console.error('[CollaborationWorkspace] Failed to select directory:', err);
+      setWorkspaceError(`Failed to restore project: ${err instanceof Error ? err.message : String(err)}`);
     }
   };
 
-  const activeProjectSessions = selectedProject
-    ? sessionsByProject.get(selectedProject.id) || []
-    : [];
+  const handleSaveRenamedSession = async (sessionId: string, title: string) => {
+    if (!window.knotApi) return;
+    setModalError(null);
+    try {
+      const updated = await window.knotApi.sessions.updateTitle(sessionId, title);
+      if (selectedSession?.id === updated.id) {
+        updateSelectedSession(updated);
+      }
+      setRenamingSession(null);
+      await loadWorkspaceData();
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleUpdateSessionStatus = async (session: Session, nextStatus: SessionStatus) => {
+    if (!window.knotApi) return;
+    setConfirmLoading(true);
+    try {
+      const updated = await window.knotApi.sessions.updateStatus(session.id, nextStatus);
+      if (nextStatus === 'archived' && selectedSession?.id === session.id) {
+        updateSelectedSession(null);
+        clearSessionPaths();
+      } else if (selectedSession?.id === updated.id) {
+        updateSelectedSession(updated);
+      }
+      setConfirmArchive(null);
+      await loadWorkspaceData();
+    } catch (err) {
+      setWorkspaceError(`Failed to update session: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setConfirmLoading(false);
+    }
+  };
+
+  // Global keyboard shortcuts (never interfere with typing; ref avoids listener detach races)
+  const keydownHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keydownHandlerRef.current = (e: KeyboardEvent) => {
+    if (e.repeat) return;
+    const mod = e.ctrlKey || e.metaKey;
+
+    if (e.key === 'Escape') {
+      if (showShortcutsModal) { e.preventDefault(); setShowShortcutsModal(false); return; }
+      if (confirmArchive) { e.preventDefault(); setConfirmArchive(null); return; }
+      if (editingProject) { e.preventDefault(); setEditingProject(null); setModalError(null); return; }
+      if (renamingSession) { e.preventDefault(); setRenamingSession(null); setModalError(null); return; }
+      if (showNewSessionModal) { e.preventDefault(); setShowNewSessionModal(false); setModalError(null); return; }
+      if (showNewProjectModal) { e.preventDefault(); setShowNewProjectModal(false); setModalError(null); return; }
+      if (diffModalTaskId) { e.preventDefault(); setDiffModalTaskId(null); return; }
+      if (isSettingsView) { e.preventDefault(); setIsSettingsView(false); return; }
+      if (isInspectorOpen && !isSettingsView) { e.preventDefault(); setIsInspectorOpen(false); return; }
+      return;
+    }
+
+    if (mod && (e.key === 'k' || e.key === 'K')) {
+      e.preventDefault();
+      setIsSidebarCollapsed(false);
+      setSearchOpen(true);
+      setTimeout(() => searchInputRef.current?.focus(), 20);
+      return;
+    }
+
+    if (mod && e.key === ',') {
+      e.preventDefault();
+      setIsSettingsView(true);
+      return;
+    }
+
+    if (isEditableTarget(e.target)) return;
+
+    if (mod && (e.key === 'b' || e.key === 'B')) {
+      e.preventDefault();
+      setIsSidebarCollapsed((prev) => !prev);
+    } else if (mod && (e.key === 'i' || e.key === 'I' || e.key === 'j' || e.key === 'J')) {
+      e.preventDefault();
+      setIsSettingsView(false);
+      setIsInspectorOpen((prev) => !prev);
+    } else if (mod && e.key === 'Enter' && effectiveSelectedTaskId) {
+      e.preventDefault();
+      void handleApproveTask(effectiveSelectedTaskId);
+    } else if (mod && e.key === '1') {
+      e.preventDefault();
+      setIsSettingsView(false);
+      setInspectorTab('tasks');
+      setIsInspectorOpen(true);
+    } else if (mod && e.key === '2') {
+      e.preventDefault();
+      setIsSettingsView(false);
+      setInspectorTab('changes');
+      setIsInspectorOpen(true);
+    } else if (mod && e.key === '3') {
+      e.preventDefault();
+      setIsSettingsView(false);
+      setInspectorTab('context');
+      setIsInspectorOpen(true);
+    } else if (mod && e.key === '4') {
+      e.preventDefault();
+      setIsSettingsView(false);
+      setInspectorTab('activity');
+      setIsInspectorOpen(true);
+    } else if (e.key === '?') {
+      e.preventDefault();
+      setShowShortcutsModal((prev) => !prev);
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => keydownHandlerRef.current(e);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Composer recipient hint grounded strictly in real connection state
+  const dcVerified =
+    desktopCommanderRaw?.state === 'Running' && Boolean(desktopCommanderRaw?.connectionVerified);
+  const bridgeVerified = chatgptBridge.effectiveHandshakeState === 'verified';
+  const recipientStatusHint =
+    !selectedSession
+      ? null
+      : recipient === 'chatgpt'
+      ? bridgeVerified && dcVerified
+        ? null
+        : 'Writes to session outbox (ChatGPT not verified yet)'
+      : antigravity.label === 'Not Installed'
+      ? 'Antigravity CLI not installed'
+      : antigravity.label === 'Auth Required'
+      ? 'Antigravity authentication required'
+      : null;
+
+  if (showOnboarding) {
+    return (
+      <OnboardingFlow
+        initialStep={preferences.onboardingStep}
+        existingProjects={projects}
+        onStepChange={(s) => updatePreference('onboardingStep', s)}
+        onSkip={() => {
+          updatePreference('onboardingCompleted', true);
+          setForceOnboarding(false);
+        }}
+        onComplete={(proj, sess) => {
+          updatePreference('onboardingCompleted', true);
+          updatePreference('onboardingStep', 0);
+          setForceOnboarding(false);
+          void loadWorkspaceData().then(() => {
+            if (proj && sess) {
+              void selectSession(proj, sess);
+            }
+          });
+        }}
+      />
+    );
+  }
 
   return (
-    <div className="flex h-[calc(100vh-44px)] w-full overflow-hidden bg-[#09090B] relative">
-      {/* Workspace Project Tree: Inline in Wide Mode, Slide-Over Drawer in Compact or Focus Mode */}
-      <div
-        aria-hidden={isCompact || isFocusMode ? compactDrawer !== 'projects' : !showProjectTree}
-        inert={
-          (isCompact || isFocusMode ? compactDrawer !== 'projects' : !showProjectTree)
-            ? true
-            : undefined
-        }
-        className={
-          isCompact || isFocusMode
-            ? `absolute inset-y-0 left-0 z-40 w-72 max-w-[85vw] bg-[#111113] border-r border-white/[0.06] shadow-2xl flex flex-col transition-transform duration-200 ease-out ${
-                compactDrawer === 'projects'
-                  ? 'translate-x-0'
-                  : '-translate-x-full pointer-events-none'
-              }`
-            : `shrink-0 h-full transition-all duration-200 overflow-hidden ${
-                showProjectTree
-                  ? 'w-56 xl:w-60 opacity-100 border-r border-white/[0.06]'
-                  : 'w-0 opacity-0 pointer-events-none'
-              }`
-        }
-      >
-        {(isCompact || isFocusMode) && (
-          <div className="flex items-center justify-between px-3 py-2 border-b border-white/[0.06] bg-[#111113]">
-            <div className="flex items-center gap-2">
-              <FolderGit2 size={14} className="text-[#FF6E42]" />
-              <span className="text-xs font-mono font-semibold text-[#F4F4F5]">
-                Projects &amp; Sessions
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setCompactDrawer('none')}
-              className="p-1 rounded text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] text-xs cursor-pointer"
-              title="Close Drawer"
-            >
-              <X size={14} />
-            </button>
-          </div>
-        )}
-        <div className="flex-1 overflow-hidden h-full">
-          <WorkspaceSidebarTree
-            projects={projects}
-            sessionsByProject={sessionsByProject}
-            tasksBySession={tasksBySession}
-            selectedProjectId={selectedProject?.id || null}
-            selectedSessionId={selectedSession?.id || null}
-            onSelectSession={handleSelectSession}
-            onCreateProject={() => setShowNewProjectModal(true)}
-            onCreateSession={(p) => {
-              setTargetProjectForSession(p);
-              setShowNewSessionModal(true);
-            }}
-            onCollapse={!isCompact && !isFocusMode ? () => setShowProjectTree(false) : undefined}
+    <div
+      data-testid="unified-app-shell"
+      className="flex flex-col h-screen w-screen overflow-hidden bg-canvas text-fg font-sans"
+    >
+      {workspaceError && (
+        <ErrorBanner
+          compact
+          message={workspaceError}
+          onDismiss={() => setWorkspaceError(null)}
+        />
+      )}
+
+      {isSettingsView ? (
+        <SettingsView
+          section={settingsSection}
+          onSelectSection={setSettingsSection}
+          onClose={() => setIsSettingsView(false)}
+          preferences={preferences}
+          onUpdatePreference={(key, val) => {
+            updatePreference(key, val);
+            if (key === 'defaultRecipient') {
+              setRecipient(val as ComposerRecipient);
+            }
+          }}
+          onReplayOnboarding={() => {
+            resetOnboarding();
+            setIsSettingsView(false);
+            setForceOnboarding(true);
+          }}
+          onOpenShortcutsModal={() => setShowShortcutsModal(true)}
+          projects={projects}
+          sessionsByProject={sessionsByProject}
+          selectedProject={selectedProject}
+          selectedSession={selectedSession}
+          onSelectSession={(p, s) => void selectSession(p, s)}
+          onProjectUpdated={applyProjectUpdate}
+          onNewProject={() => {
+            setModalError(null);
+            setShowNewProjectModal(true);
+          }}
+          onEditProject={(p) => {
+            setModalError(null);
+            setEditingProject(p);
+          }}
+          onArchiveProject={(p) => setConfirmArchive({ kind: 'project', project: p })}
+          onUnarchiveProject={handleUnarchiveProject}
+          onNewSession={(p) => {
+            setTargetProjectForSession(p);
+            setModalError(null);
+            setShowNewSessionModal(true);
+          }}
+          onRenameSession={(p, s) => {
+            setModalError(null);
+            setRenamingSession({ project: p, session: s });
+          }}
+          onUpdateSessionStatus={handleUpdateSessionStatus}
+          isSidebarCollapsed={isSidebarCollapsed}
+          isInspectorOpen={isInspectorOpen}
+          onToggleSidebarDefault={(show) => setIsSidebarCollapsed(!show)}
+          onToggleInspectorDefault={(open) => setIsInspectorOpen(open)}
+          onResetLayout={() => {
+            setSidebarWidth(232);
+            setIsSidebarCollapsed(false);
+            setIsInspectorOpen(false);
+          }}
+        />
+      ) : (
+        <>
+          <TopBar
+            breadcrumbProject={activeRepoLabel || selectedProject?.name || null}
+            breadcrumbSession={selectedSession?.title || null}
+            isSettingsView={false}
+            isSidebarCollapsed={isSidebarCollapsed}
+            isInspectorOpen={isInspectorOpen}
+            pendingApprovalCount={pendingApprovalCount}
+            onToggleSidebar={() => setIsSidebarCollapsed((prev) => !prev)}
+            onToggleInspector={() => setIsInspectorOpen((prev) => !prev)}
+            onNavigateHome={() => setIsSettingsView(false)}
           />
-        </div>
-      </div>
 
-      {/* Main Workspace Panels Area */}
-      <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden relative">
-        {/* Decluttered Workspace Sub-Header */}
-        <div className="px-4 py-1.5 min-h-11 bg-[#111113] border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5 shrink-0 select-none">
-          <span className="sr-only">Multi-Agent Workspace</span>
-
-          {/* Left Cluster: Tree Toggle, SessionSelector & Compact Bridge Path Chip */}
-          <div className="flex items-center gap-2 min-w-0 flex-wrap">
-            <button
-              type="button"
-              ref={projectsToggleBtnRef}
-              onClick={() => {
-                if (isCompact || isFocusMode) {
-                  setCompactDrawer((prev) => (prev === 'projects' ? 'none' : 'projects'));
-                } else {
-                  setShowProjectTree((prev) => !prev);
-                }
-              }}
-              title={
-                isCompact || isFocusMode
-                  ? 'Open Projects Drawer'
-                  : showProjectTree
-                  ? 'Collapse Projects Panel'
-                  : 'Expand Projects Panel'
-              }
-              aria-label="Projects and Sessions"
-              className={`px-2 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] ${
-                (isCompact || isFocusMode ? compactDrawer === 'projects' : showProjectTree)
-                  ? 'bg-[#1E1E24] text-[#F4F4F5] border-white/[0.11]'
-                  : 'bg-[#16161A] text-[#A1A1AA] border-white/[0.06] hover:text-[#F4F4F5] hover:bg-[#1E1E24]'
-              }`}
-            >
-              <FolderGit2 size={13} className="text-[#A1A1AA] shrink-0" />
-              <span className="hidden xl:inline text-[11px]">Tree</span>
-              <span className="text-[10px] font-mono px-1 rounded bg-[#111113] text-[#71717A] tabular-nums">
-                {projects.length}
-              </span>
-            </button>
-
-            <SessionSelector
-              projects={projects}
-              sessions={activeProjectSessions}
-              selectedProjectId={selectedProject?.id ?? null}
-              selectedSessionId={selectedSession?.id ?? null}
-              onSelectProject={handleProjectDropdownChange}
-              onSelectSession={handleSessionDropdownChange}
-              compact={true}
-            />
-
-            {sessionPaths?.sessionDir && selectedSession && (
-              <CopyableMonoChip
-                value={sessionPaths.sessionDir}
-                displayValue={`.../sessions/${selectedSession.id.slice(0, 8)}`}
-                label="Bridge"
-                maxWidthClass="max-w-[200px]"
-                className="hidden lg:inline-flex"
-              />
-            )}
-          </div>
-
-          {/* Center Cluster: Segmented Control (Conversation | Vault | Timeline) */}
-          <div className="flex items-center bg-[#16161A] p-0.5 rounded-md border border-white/[0.06]">
-            <button
-              type="button"
-              onClick={() => setCenterView('conversation')}
-              title="Conversation View (Shortcut: 1)"
-              aria-label="Conversation View (1)"
-              className={`px-2.5 py-1 rounded text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] ${
-                centerView === 'conversation'
-                  ? 'bg-[#1E1E24] text-[#F4F4F5] font-semibold'
-                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
-              }`}
-            >
-              <span>Conversation</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setCenterView('context')}
-              title="Context Vault (Shortcut: 2)"
-              aria-label="Context Vault (2)"
-              className={`px-2.5 py-1 rounded text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] ${
-                centerView === 'context'
-                  ? 'bg-[#1E1E24] text-[#F4F4F5] font-semibold'
-                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
-              }`}
-            >
-              <BookOpen size={12} />
-              <span>Vault</span>
-              {unresolvedConflictsCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-[#F59E0B]/[0.16] text-[#F59E0B] font-semibold tabular-nums">
-                  {unresolvedConflictsCount}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setCenterView('timeline')}
-              title="Unified Timeline (Shortcut: 3)"
-              aria-label="Unified Timeline (3)"
-              className={`px-2.5 py-1 rounded text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] ${
-                centerView === 'timeline'
-                  ? 'bg-[#1E1E24] text-[#F4F4F5] font-semibold'
-                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
-              }`}
-            >
-              <Clock size={12} className={centerView === 'timeline' ? 'text-[#FF6E42]' : ''} />
-              <span>Timeline</span>
-            </button>
-          </div>
-
-          {/* Right Cluster: Pane Toggles, Focus, and Single Overflow Utilities Menu */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              ref={activityToggleBtnRef}
-              onClick={() => {
-                if (isCompact || isFocusMode) {
-                  setCompactDrawer((prev) => (prev === 'activity' ? 'none' : 'activity'));
-                } else {
-                  setShowLeftActivity((prev) => !prev);
-                }
-              }}
-              title="Toggle ChatGPT Planner / Activity"
-              aria-label="Toggle ChatGPT Planner / Activity (Ctrl+B)"
-              className={`px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] ${
-                (isCompact || isFocusMode ? compactDrawer === 'activity' : showLeftActivity)
-                  ? 'bg-[#1E1E24] text-[#F4F4F5] border-white/[0.11]'
-                  : 'bg-[#16161A] text-[#A1A1AA] border-white/[0.06] hover:text-[#F4F4F5] hover:bg-[#1E1E24]'
-              }`}
-            >
-              <Compass size={12} />
-              <span className="hidden sm:inline">Activity</span>
-            </button>
-
-            <button
-              type="button"
-              ref={executionToggleBtnRef}
-              onClick={() => {
-                if (isCompact || isFocusMode) {
-                  setCompactDrawer((prev) => (prev === 'execution' ? 'none' : 'execution'));
-                } else {
-                  setShowRightExecution((prev) => !prev);
-                }
-              }}
-              title="Toggle Antigravity Worker / Execution"
-              aria-label="Toggle Antigravity Worker / Execution"
-              className={`px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] ${
-                (isCompact || isFocusMode ? compactDrawer === 'execution' : showRightExecution)
-                  ? 'bg-[#1E1E24] text-[#F4F4F5] border-white/[0.11]'
-                  : 'bg-[#16161A] text-[#A1A1AA] border-white/[0.06] hover:text-[#F4F4F5] hover:bg-[#1E1E24]'
-              }`}
-            >
-              <Sparkles size={12} />
-              <span className="hidden sm:inline">Execution</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleFocusMode}
-              title={isFocusMode ? 'Exit Focus Mode' : 'Focus Mode: Maximize Central Workspace'}
-              aria-label="Toggle Focus Mode"
-              className={`px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] ${
-                isFocusMode
-                  ? 'bg-[#FF6E42] text-[#09090B] border-[#FF6E42] font-semibold'
-                  : 'bg-[#16161A] text-[#A1A1AA] border-white/[0.06] hover:text-[#F4F4F5] hover:bg-[#1E1E24]'
-              }`}
-            >
-              {isFocusMode ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
-              <span className="hidden md:inline">{isFocusMode ? 'Focus Active' : 'Focus'}</span>
-            </button>
-
-            {/* Single Consolidated Overflow / Utilities Menu */}
-            <div className="relative" ref={utilitiesMenuRef}>
-              <button
-                type="button"
-                ref={utilitiesBtnRef}
-                onClick={() => setShowUtilitiesMenu((prev) => !prev)}
-                data-testid="workspace-utilities-btn"
-                title="Workspace Utilities (Diagnostic, Bridge Info, Refresh)"
-                aria-label="Workspace Utilities"
-                aria-expanded={showUtilitiesMenu}
-                className={`p-1.5 rounded-md text-xs font-medium flex items-center gap-1 transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6E42] cursor-pointer ${
-                  showUtilitiesMenu || showDiagnostic
-                    ? 'bg-[#1E1E24] text-[#F4F4F5] border-white/[0.11]'
-                    : 'bg-[#16161A] text-[#A1A1AA] border-white/[0.06] hover:text-[#F4F4F5] hover:bg-[#1E1E24]'
-                }`}
-              >
-                <MoreHorizontal size={14} />
-              </button>
-
-              {showUtilitiesMenu && (
-                <div
-                  role="menu"
-                  data-testid="workspace-utilities-menu"
-                  className="absolute right-0 mt-1.5 w-60 rounded-lg bg-[#16161A] border border-white/[0.11] shadow-xl py-1 z-50 text-xs"
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setShowDiagnostic((v) => !v);
-                      setShowUtilitiesMenu(false);
-                    }}
-                    title="Toggle Directory Access Diagnostic"
-                    className="w-full px-3 py-2 text-left text-[#F4F4F5] hover:bg-[#1E1E24] flex items-center justify-between gap-2 cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2">
-                      <ShieldCheck size={13} className="text-[#A1A1AA]" />
-                      <span>Diagnostic</span>
-                    </span>
-                    {showDiagnostic && (
-                      <span className="text-[10px] font-mono text-[#22C55E]">On</span>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setShowDiagnostic(true);
-                      setShowUtilitiesMenu(false);
-                    }}
-                    className="w-full px-3 py-2 text-left text-[#F4F4F5] hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
-                  >
-                    <Radio size={13} className="text-[#A1A1AA]" />
-                    <span>Bridge Info</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setShowReliabilityModal(true);
-                      setShowUtilitiesMenu(false);
-                    }}
-                    title="Runtime Reliability & Recovery Diagnostics"
-                    className="w-full px-3 py-2 text-left text-[#F4F4F5] hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
-                  >
-                    <Wrench size={13} className="text-[#A1A1AA]" />
-                    <span>Runtime Reliability</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setShowSecurityModal(true);
-                      setShowUtilitiesMenu(false);
-                    }}
-                    title="Security Boundaries & Threat Policy"
-                    className="w-full px-3 py-2 text-left text-[#F4F4F5] hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
-                  >
-                    <ShieldAlert size={13} className="text-[#A1A1AA]" />
-                    <span>Security Policy</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setShowShortcutsModal(true);
-                      setShowUtilitiesMenu(false);
-                    }}
-                    title="Keyboard Shortcuts Reference (?)"
-                    className="w-full px-3 py-2 text-left text-[#F4F4F5] hover:bg-[#1E1E24] flex items-center justify-between gap-2 cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Keyboard size={13} className="text-[#A1A1AA]" />
-                      <span>Keyboard Shortcuts</span>
-                    </span>
-                    <kbd className="text-[10px] font-mono text-[#71717A]">?</kbd>
-                  </button>
-
-                  <div className="my-1 border-t border-white/[0.06]" />
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      loadWorkspaceData();
-                      setShowUtilitiesMenu(false);
-                    }}
-                    title="Refresh Workspace Data"
-                    className="w-full px-3 py-2 text-left text-[#F4F4F5] hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
-                  >
-                    <RefreshCw size={13} className="text-[#A1A1AA]" />
-                    <span>Refresh</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Diagnostic Banner if active or warning */}
-        {(showDiagnostic || (selectedProject && !selectedProject.repositoryPath)) && (
-          <div className="p-3 border-b border-white/[0.06] bg-[#111113] shrink-0 overflow-x-auto">
-            <DirectoryAccessDiagnostic project={selectedProject} bridgeStatus={bridgeStatus} />
-          </div>
-        )}
-
-        {/* Focus Mode Banner */}
-        {isFocusMode && (
-          <div className="px-4 py-1.5 bg-[#16161A] border-b border-white/[0.06] flex items-center justify-between text-xs text-[#F4F4F5] shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-[#FF6E42] shrink-0" />
-              <span className="font-semibold text-xs text-[#F4F4F5] shrink-0">
-                Focus Mode Active
-              </span>
-              <span className="text-[#A1A1AA] truncate hidden sm:inline">
-                — 100% workspace prioritized for{' '}
-                {centerView === 'conversation'
-                  ? 'Conversation'
-                  : centerView === 'context'
-                  ? 'Context Vault'
-                  : 'Timeline'}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() =>
-                  setCompactDrawer(compactDrawer === 'projects' ? 'none' : 'projects')
-                }
-                className="px-2 py-0.5 rounded text-[11px] bg-[#1E1E24] hover:bg-[#27272F] text-[#F4F4F5] flex items-center gap-1 cursor-pointer border border-white/[0.06]"
-              >
-                <FolderGit2 size={11} className="text-[#A1A1AA]" />
-                <span>Projects</span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setCompactDrawer(compactDrawer === 'activity' ? 'none' : 'activity')
-                }
-                className="px-2 py-0.5 rounded text-[11px] bg-[#1E1E24] hover:bg-[#27272F] text-[#F4F4F5] flex items-center gap-1 cursor-pointer border border-white/[0.06]"
-              >
-                <Compass size={11} />
-                <span>Activity</span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setCompactDrawer(compactDrawer === 'execution' ? 'none' : 'execution')
-                }
-                className="px-2 py-0.5 rounded text-[11px] bg-[#1E1E24] hover:bg-[#27272F] text-[#F4F4F5] flex items-center gap-1 cursor-pointer border border-white/[0.06]"
-              >
-                <Sparkles size={11} />
-                <span>Execution</span>
-              </button>
-              <button
-                type="button"
-                onClick={toggleFocusMode}
-                className="px-2.5 py-0.5 rounded text-[11px] bg-[#FF6E42] text-[#09090B] font-semibold hover:bg-[#ff825c] flex items-center gap-1 ml-1 cursor-pointer"
-              >
-                <Minimize2 size={11} />
-                <span>Exit</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Full-Bleed 3-Pane Split Layout Separated by 1px Hairline Dividers */}
-        <div className="flex-1 flex overflow-hidden p-0 gap-0 relative">
-          {(isCompact || isFocusMode) && compactDrawer !== 'none' && (
-            <div
-              className="absolute inset-0 z-30 bg-[#09090B]/70 backdrop-blur-xs transition-opacity duration-150"
-              onClick={() => setCompactDrawer('none')}
-            />
-          )}
-
-          {/* Left Rail: ChatGPT Planner & Activity */}
-          <div
-            aria-hidden={isCompact || isFocusMode ? compactDrawer !== 'activity' : !showLeftActivity}
-            inert={
-              (isCompact || isFocusMode ? compactDrawer !== 'activity' : !showLeftActivity)
-                ? true
-                : undefined
-            }
-            className={
-              isCompact || isFocusMode
-                ? `absolute inset-y-0 left-0 z-40 w-80 max-w-[85vw] bg-[#111113] border-r border-white/[0.06] shadow-2xl flex flex-col transition-transform duration-200 ease-out ${
-                    compactDrawer === 'activity'
-                      ? 'translate-x-0'
-                      : '-translate-x-full pointer-events-none'
-                  }`
-                : `shrink-0 h-full transition-all duration-200 overflow-hidden ${
-                    showLeftActivity
-                      ? 'w-72 2xl:w-80 opacity-100 border-r border-white/[0.06]'
-                      : 'w-0 opacity-0 pointer-events-none'
-                  }`
-            }
-          >
-            {(isCompact || isFocusMode) && (
-              <div className="flex items-center justify-between px-3 py-2 border-b border-white/[0.06] bg-[#111113]">
-                <div className="flex items-center gap-2">
-                  <Compass size={14} className="text-[#A1A1AA]" />
-                  <span className="text-xs font-mono font-semibold text-[#F4F4F5]">
-                    ChatGPT Planner / Activity
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setCompactDrawer('none')}
-                  className="p-1 rounded text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] text-xs cursor-pointer"
-                  title="Close Drawer"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            )}
-            <div className="flex-1 overflow-hidden h-full">
-              <ChatGptActivityPanel session={selectedSession} onRefresh={loadWorkspaceData} />
-            </div>
-          </div>
-
-          {/* Center Pane: Canonical Shared Conversation / Vault / Unified Timeline */}
-          <div className="flex-1 h-full min-w-0 flex flex-col overflow-hidden bg-[#09090B]">
-            {centerView === 'conversation' ? (
-              <SharedConversationPanel
-                project={selectedProject}
-                session={selectedSession}
-                sessionPaths={sessionPaths}
-                onRefresh={loadWorkspaceData}
-              />
-            ) : centerView === 'context' ? (
-              <ContextVaultPanel
-                project={selectedProject}
-                session={selectedSession}
-                onRefresh={loadWorkspaceData}
-              />
-            ) : (
-              <UnifiedTimelinePanel
-                project={selectedProject}
-                session={selectedSession}
-                initialTaskId={selectedTimelineTaskId}
-                onRefresh={loadWorkspaceData}
-                onNavigateToTask={(taskId) => {
-                  setSelectedTimelineTaskId(taskId);
-                  setCenterView('timeline');
+          <div className="flex flex-1 min-h-0 overflow-hidden">
+            {!isSidebarCollapsed && (
+              <UnifiedSidebar
+                projects={projects}
+                sessionsByProject={sessionsByProject}
+                tasksBySession={tasksBySession}
+                selectedProjectId={selectedProject?.id ?? null}
+                selectedSessionId={selectedSession?.id ?? null}
+                isSettingsView={false}
+                width={sidebarWidth}
+                searchOpen={searchOpen}
+                searchInputRef={searchInputRef}
+                onToggleSearch={setSearchOpen}
+                onResizeStart={handleResizeStart}
+                onSelectSession={(project, session) => {
+                  setIsSettingsView(false);
+                  void selectSession(project, session);
                 }}
-                onNavigateToContext={() => setCenterView('context')}
-                onNavigateToConversation={() => setCenterView('conversation')}
+                onCreateProject={() => {
+                  setModalError(null);
+                  setShowNewProjectModal(true);
+                }}
+                onEditProject={(p) => {
+                  setModalError(null);
+                  setEditingProject(p);
+                }}
+                onCreateSession={(project) => {
+                  setTargetProjectForSession(project);
+                  setModalError(null);
+                  setShowNewSessionModal(true);
+                }}
+                onRenameSession={(p, s) => {
+                  setModalError(null);
+                  setRenamingSession({ project: p, session: s });
+                }}
+                onUpdateSessionStatus={(s, st) => void handleUpdateSessionStatus(s, st)}
+                onArchiveSession={(p, s) =>
+                  setConfirmArchive({ kind: 'session', project: p, session: s })
+                }
+                onArchiveProject={(p) => setConfirmArchive({ kind: 'project', project: p })}
+                onManageProjects={() => {
+                  setSettingsSection('projects');
+                  setIsSettingsView(true);
+                }}
+                onOpenSettings={() => setIsSettingsView(true)}
               />
             )}
-          </div>
 
-          {/* Right Rail: Antigravity Execution Worker */}
-          <div
-            aria-hidden={
-              isCompact || isFocusMode ? compactDrawer !== 'execution' : !showRightExecution
-            }
-            inert={
-              (isCompact || isFocusMode ? compactDrawer !== 'execution' : !showRightExecution)
-                ? true
-                : undefined
-            }
-            className={
-              isCompact || isFocusMode
-                ? `absolute inset-y-0 right-0 z-40 w-84 max-w-[90vw] bg-[#111113] border-l border-white/[0.06] shadow-2xl flex flex-col transition-transform duration-200 ease-out ${
-                    compactDrawer === 'execution'
-                      ? 'translate-x-0'
-                      : 'translate-x-full pointer-events-none'
-                  }`
-                : `shrink-0 h-full transition-all duration-200 overflow-hidden ${
-                    showRightExecution
-                      ? 'w-72 2xl:w-80 opacity-100 border-l border-white/[0.06]'
-                      : 'w-0 opacity-0 pointer-events-none'
-                  }`
-            }
-          >
-            {(isCompact || isFocusMode) && (
-              <div className="flex items-center justify-between px-3 py-2 border-b border-white/[0.06] bg-[#111113]">
-                <div className="flex items-center gap-2">
-                  <Sparkles size={14} className="text-[#FF6E42]" />
-                  <span className="text-xs font-mono font-semibold text-[#F4F4F5]">
-                    Antigravity Worker / Execution
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setCompactDrawer('none')}
-                  className="p-1 rounded text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] text-xs cursor-pointer"
-                  title="Close Drawer"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            )}
-            <div className="flex-1 overflow-hidden h-full">
-              <AntigravityExecutionPanel
+            <main className="flex-1 flex min-w-0 min-h-0 overflow-hidden">
+            {/* Primary Conversation Column */}
+            <section
+              aria-label="Conversation"
+              className="flex-1 flex flex-col min-w-0 min-h-0 bg-canvas overflow-hidden"
+            >
+              <ConversationStream
+                project={selectedProject}
                 session={selectedSession}
-                onRefresh={loadWorkspaceData}
-                selectedTaskId={effectiveSelectedTaskId}
-                onSelectTaskId={setSelectedTaskId}
-                onRegisterApproveHandler={(handler) => {
-                  executionApproveHandlerRef.current = handler;
-                }}
-                scheduleUndoAction={scheduleAction}
-                undoAction={undoAction}
+                messages={messages}
+                events={events}
+                tasks={activeSessionTasks}
+                streamEvents={streamEvents}
+                isLoading={conversationLoading}
+                isApprovingTask={isApprovingTask}
                 isTaskPending={isTaskPending}
-                getPendingAction={getPendingAction}
+                onApproveTask={(id) => void handleApproveTask(id)}
+                onRejectTask={(task) => scheduleAction(task, 'reject')}
+                onRetryTask={(id) => void handleRetryTask(id)}
+                onInspectChanges={(id) => setDiffModalTaskId(id)}
+                onCreateProject={() => {
+                  setModalError(null);
+                  setShowNewProjectModal(true);
+                }}
+                onCreateSession={() => {
+                  setTargetProjectForSession(selectedProject);
+                  setModalError(null);
+                  setShowNewSessionModal(true);
+                }}
               />
-            </div>
-          </div>
-        </div>
-      </div>
 
-      {/* New Project Modal */}
-      {showNewProjectModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/80 backdrop-blur-xs p-4">
-          <form
-            onSubmit={handleCreateProject}
-            className="w-full max-w-md bg-[#111113] border border-white/[0.11] rounded-xl p-5 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-center gap-2">
-              <FolderGit2 size={18} className="text-[#FF6E42]" />
-              <h3 className="text-sm font-semibold text-[#F4F4F5]">Create New Project</h3>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-mono text-[#A1A1AA] uppercase">
-                Project Name
-              </label>
-              <input
-                type="text"
-                required
-                value={modalProjectName}
-                onChange={(e) => setModalProjectName(e.target.value)}
-                placeholder="e.g. My Next.js Web App"
-                className="w-full bg-[#16161A] border border-white/[0.11] rounded-lg px-3 py-2 text-xs text-[#F4F4F5] focus:outline-none focus:border-[#FF6E42]"
+              <UnifiedComposer
+                disabled={!selectedSession || !selectedProject}
+                disabledReason={
+                  !selectedProject
+                    ? 'Open a project to start'
+                    : 'Create or select a session to send instructions'
+                }
+                recipient={recipient}
+                onRecipientChange={setRecipient}
+                recipientStatusHint={recipientStatusHint}
+                isSending={isSending}
+                hasActiveExecution={Boolean(runningTask) || streamEvents.length > 0}
+                error={composerError}
+                onDismissError={() => setComposerError(null)}
+                onSend={handleSendInstruction}
+                onCancelExecution={() => void handleCancelActiveExecution()}
               />
-            </div>
+            </section>
 
-            <div className="space-y-1">
-              <label className="text-[11px] font-mono text-[#A1A1AA] uppercase">
-                Repository Path
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={modalRepoPath}
-                  onChange={(e) => setModalRepoPath(e.target.value)}
-                  placeholder="/home/user/projects/my-app"
-                  className="flex-1 bg-[#16161A] border border-white/[0.11] rounded-lg px-3 py-2 text-xs text-[#F4F4F5] focus:outline-none focus:border-[#FF6E42]"
-                />
-                <button
-                  type="button"
-                  onClick={handleSelectDirectory}
-                  className="px-3 py-2 bg-[#16161A] hover:bg-[#1E1E24] text-[#F4F4F5] border border-white/[0.11] rounded-lg text-xs cursor-pointer"
-                >
-                  Browse
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowNewProjectModal(false)}
-                className="px-3 py-1.5 rounded-lg bg-[#16161A] text-[#A1A1AA] hover:text-[#F4F4F5] text-xs cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-1.5 rounded-lg bg-[#FF6E42] hover:bg-[#ff825c] text-[#09090B] font-semibold text-xs cursor-pointer"
-              >
-                Create Project
-              </button>
-            </div>
-          </form>
+            {/* Optional Collapsible Right Execution Inspector */}
+            <ExecutionInspector
+              open={isInspectorOpen}
+              tab={inspectorTab}
+              onTabChange={setInspectorTab}
+              onClose={() => setIsInspectorOpen(false)}
+              project={selectedProject}
+              session={selectedSession}
+              tasks={activeSessionTasks}
+              selectedTaskId={effectiveSelectedTaskId}
+              onSelectTaskId={setSelectedTaskId}
+              unresolvedConflictsCount={unresolvedConflictsCount}
+              selectedTimelineTaskId={selectedTimelineTaskId}
+              onRefresh={() => {
+                void loadWorkspaceData();
+                if (selectedSession) void loadConversation(selectedSession.id);
+              }}
+              onRegisterApproveHandler={(handler) => {
+                executionApproveHandlerRef.current = handler;
+              }}
+              scheduleUndoAction={scheduleAction}
+              undoAction={undoAction}
+              isTaskPending={isTaskPending}
+              getPendingAction={getPendingAction}
+            />
+          </main>
         </div>
+        </>
       )}
 
-      {/* New Session Modal */}
-      {showNewSessionModal && targetProjectForSession && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/80 backdrop-blur-xs p-4">
-          <form
-            onSubmit={handleCreateSession}
-            className="w-full max-w-md bg-[#111113] border border-white/[0.11] rounded-xl p-5 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-center gap-2">
-              <Plus size={18} className="text-[#FF6E42]" />
-              <h3 className="text-sm font-semibold text-[#F4F4F5]">
-                New Session in {targetProjectForSession.name}
-              </h3>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-mono text-[#A1A1AA] uppercase">
-                Session Title
-              </label>
-              <input
-                type="text"
-                required
-                value={modalSessionTitle}
-                onChange={(e) => setModalSessionTitle(e.target.value)}
-                placeholder="e.g. Implement user auth flow"
-                className="w-full bg-[#16161A] border border-white/[0.11] rounded-lg px-3 py-2 text-xs text-[#F4F4F5] focus:outline-none focus:border-[#FF6E42]"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowNewSessionModal(false)}
-                className="px-3 py-1.5 rounded-lg bg-[#16161A] text-[#A1A1AA] hover:text-[#F4F4F5] text-xs cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-1.5 rounded-lg bg-[#FF6E42] hover:bg-[#ff825c] text-[#09090B] font-semibold text-xs cursor-pointer"
-              >
-                Create Session
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Reliability Diagnostics Modal */}
-      <ReliabilityModal
-        isOpen={showReliabilityModal}
-        onClose={() => {
-          setShowReliabilityModal(false);
-          utilitiesBtnRef.current?.focus();
+      <StatusBar
+        activeTaskCount={activeTaskCount}
+        pendingApprovalCount={pendingApprovalCount}
+        hasRunningTask={Boolean(runningTask) || streamEvents.length > 0}
+        onOpenSettingsSection={(sec) => {
+          setSettingsSection(sec);
+          setIsSettingsView(true);
+        }}
+        onOpenTasksInspector={() => {
+          setIsSettingsView(false);
+          setInspectorTab('tasks');
+          setIsInspectorOpen(true);
         }}
       />
 
-      {/* Security Diagnostics & Trust Policy Modal */}
-      <SecurityModal
-        isOpen={showSecurityModal}
-        onClose={() => {
-          setShowSecurityModal(false);
-          utilitiesBtnRef.current?.focus();
-        }}
-        project={selectedProject}
-        onProjectUpdated={(updated) => {
-          setSelectedProject(updated);
-          setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+      {/* Modals */}
+      <NewProjectModal
+        isOpen={showNewProjectModal}
+        name={modalProjectName}
+        repoPath={modalRepoPath}
+        error={modalError}
+        onNameChange={setModalProjectName}
+        onRepoPathChange={setModalRepoPath}
+        onSelectDirectory={() => void handleSelectDirectory()}
+        onSubmit={handleCreateProject}
+        onCancel={() => {
+          setModalError(null);
+          setShowNewProjectModal(false);
         }}
       />
 
-      {/* Keyboard Shortcuts Reference Modal */}
+      <NewSessionModal
+        isOpen={showNewSessionModal}
+        project={targetProjectForSession}
+        title={modalSessionTitle}
+        error={modalError}
+        onTitleChange={setModalSessionTitle}
+        onSubmit={handleCreateSession}
+        onCancel={() => {
+          setModalError(null);
+          setShowNewSessionModal(false);
+        }}
+      />
+
+      <EditProjectModal
+        isOpen={Boolean(editingProject)}
+        project={editingProject}
+        error={modalError}
+        onSave={handleSaveEditedProject}
+        onSelectDirectory={async () => (await window.knotApi?.projects?.selectDirectory?.()) || null}
+        onClose={() => {
+          setModalError(null);
+          setEditingProject(null);
+        }}
+      />
+
+      <RenameSessionModal
+        isOpen={Boolean(renamingSession)}
+        session={renamingSession?.session ?? null}
+        error={modalError}
+        onSave={handleSaveRenamedSession}
+        onClose={() => {
+          setModalError(null);
+          setRenamingSession(null);
+        }}
+      />
+
+      <ConfirmActionModal
+        isOpen={Boolean(confirmArchive)}
+        title={
+          confirmArchive?.kind === 'project'
+            ? `Archive "${confirmArchive.project.name}"?`
+            : confirmArchive?.kind === 'session'
+            ? `Archive session "${confirmArchive.session.title}"?`
+            : 'Confirm archive'
+        }
+        description={
+          confirmArchive?.kind === 'project'
+            ? 'The project and its sessions will be hidden from the sidebar. All history stays preserved and can be restored anytime from Settings -> Projects.'
+            : 'This session will be hidden from the sidebar. Its messages, tasks, and context history will remain saved.'
+        }
+        confirmLabel={confirmArchive?.kind === 'project' ? 'Archive project' : 'Archive session'}
+        loading={confirmLoading}
+        onConfirm={() => {
+          if (!confirmArchive) return;
+          if (confirmArchive.kind === 'project') {
+            return handleArchiveProject(confirmArchive.project);
+          }
+          return handleUpdateSessionStatus(confirmArchive.session, 'archived');
+        }}
+        onCancel={() => setConfirmArchive(null)}
+      />
+
+      {diffModalTaskId && (
+        <GitDiffViewer
+          taskId={diffModalTaskId}
+          onClose={() => setDiffModalTaskId(null)}
+        />
+      )}
+
       <KeyboardShortcutsModal
         isOpen={showShortcutsModal}
-        onClose={() => {
-          setShowShortcutsModal(false);
-          utilitiesBtnRef.current?.focus();
-        }}
+        onClose={() => setShowShortcutsModal(false)}
       />
 
-      {/* Persistent Floating Undo Notification Banner */}
       <UndoNotificationBanner pendingActions={pendingActions} onUndo={undoAction} />
     </div>
+  );
+};
+
+/**
+ * Ensures standalone mounts (such as isolated tests or dialogs) share one single SystemStatusContext
+ * without triggering duplicate initial projects.list fetches alongside useWorkspaceData.
+ */
+export const CollaborationWorkspace: React.FC<CollaborationWorkspaceProps> = (props) => {
+  const existingCtx = useContext(SystemStatusContext);
+  if (existingCtx !== null) {
+    return <CollaborationWorkspaceShell {...props} />;
+  }
+  return (
+    <SystemStatusProvider discoverInitialSession={false}>
+      <CollaborationWorkspaceShell {...props} />
+    </SystemStatusProvider>
   );
 };

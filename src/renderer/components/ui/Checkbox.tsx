@@ -32,8 +32,8 @@ export const Checkbox: React.FC<CheckboxProps> = ({
     <label
       htmlFor={inputId}
       className={cn(
-        'inline-flex items-start gap-2.5 select-none',
-        disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
+        'inline-flex items-start gap-2 select-none',
+        disabled ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer',
         className
       )}
     >
@@ -50,26 +50,24 @@ export const Checkbox: React.FC<CheckboxProps> = ({
         <span
           aria-hidden="true"
           className={cn(
-            'flex h-4 w-4 items-center justify-center rounded-[4px] border transition-colors',
-            'bg-[#16161A] border-white/[0.20]',
-            'peer-hover:border-white/[0.32]',
-            'peer-checked:bg-[#FF6E42] peer-checked:border-[#FF6E42]',
-            'peer-focus-visible:ring-2 peer-focus-visible:ring-[#FF6E42] peer-focus-visible:ring-offset-1 peer-focus-visible:ring-offset-[#09090B]'
+            'flex h-4 w-4 items-center justify-center rounded-[4px] border',
+            'bg-surface border-border-strong',
+            'peer-hover:border-fg-muted',
+            'peer-checked:bg-accent peer-checked:border-accent',
+            'peer-focus-visible:outline-2 peer-focus-visible:outline-accent peer-focus-visible:outline-offset-2'
           )}
         >
-          {checked && <Check size={11} strokeWidth={3} className="text-[#09090B]" />}
+          {checked && <Check size={11} strokeWidth={3} className="text-accent-fg" />}
         </span>
       </span>
 
       {(label || description) && (
         <span className="flex flex-col min-w-0">
           {label && (
-            <span className="text-[13px] font-medium text-[#F4F4F5] leading-snug">
-              {label}
-            </span>
+            <span className="text-[13px] font-medium text-fg leading-snug">{label}</span>
           )}
           {description && (
-            <span className="text-[12px] text-[#A1A1AA] leading-normal mt-0.5">
+            <span className="text-[12px] text-fg-secondary leading-normal mt-0.5">
               {description}
             </span>
           )}

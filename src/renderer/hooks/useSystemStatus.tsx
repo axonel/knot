@@ -12,6 +12,7 @@ import type {
   BridgeStatusInfo,
   HandshakeState,
   ProcessStatusInfo,
+  Project,
 } from '@/shared/types.js';
 import type { StatusBadgeVariant } from '@/renderer/components/ui/StatusBadge.js';
 
@@ -46,14 +47,37 @@ export interface SystemStatusSnapshot {
   workspace: SubsystemHealth;
   globalConnection: GlobalConnectionHealth;
   trackedSessionId: string | null;
+  activeRepoLabel: string | null;
 }
 
 export interface SystemStatusContextValue extends SystemStatusSnapshot {
   setTrackedSessionId: (sessionId: string | null) => void;
+  setActiveRepoLabel: (label: string | null) => void;
   setDesktopCommanderStatus: (status: ProcessStatusInfo | null) => void;
   setAntigravityStatus: (status: AntigravityStatus | null) => void;
   setBridgeStatus: (status: BridgeStatusInfo | null) => void;
   refreshAll: () => Promise<void>;
+}
+
+export function formatProjectRepoLabel(project: Project | null | undefined): string | null {
+  if (!project) return null;
+  const remote = project.repositoryRemote?.trim();
+  if (remote) {
+    const sshMatch = remote.match(/[:/]([^/:]+\/[^/]+?)(?:\.git)?$/);
+    if (sshMatch && sshMatch[1]) {
+      return sshMatch[1];
+    }
+    return remote;
+  }
+  const repoPath = project.repositoryPath?.trim();
+  if (repoPath) {
+    const normalized = repoPath.replace(/[\\/]+$/, '');
+    const segments = normalized.split(/[\\/]/).filter(Boolean);
+    if (segments.length > 0) {
+      return segments[segments.length - 1];
+    }
+  }
+  return project.name || null;
 }
 
 export function deriveDesktopCommanderHealth(
@@ -91,8 +115,17 @@ export function deriveDesktopCommanderHealth(
       return {
         dotTone: 'warning',
         badgeVariant: 'warning',
-        label: 'Running',
+        label: 'Pairing Required',
         pulse: true,
+      };
+    }
+
+    if (!status.connectionVerified) {
+      return {
+        dotTone: 'warning',
+        badgeVariant: 'idle',
+        label: 'Unverified',
+        pulse: false,
       };
     }
 
@@ -391,17 +424,20 @@ export function deriveGlobalConnectionStatus(
   };
 }
 
-const SystemStatusContext = createContext<SystemStatusContextValue | null>(null);
+export const SystemStatusContext = createContext<SystemStatusContextValue | null>(null);
 
-function useSystemStatusStore(enabled = true): SystemStatusContextValue {
+function useSystemStatusStore(enabled = true, discoverInitialSession = true): SystemStatusContextValue {
   const [desktopCommanderRaw, setDesktopCommanderRaw] =
     useState<ProcessStatusInfo | null>(null);
   const [antigravityRaw, setAntigravityRaw] =
     useState<AntigravityStatus | null>(null);
   const [bridgeRaw, setBridgeRaw] = useState<BridgeStatusInfo | null>(null);
   const [trackedSessionId, setTrackedSessionId] = useState<string | null>(null);
+  const [activeRepoLabel, setActiveRepoLabel] = useState<string | null>(null);
   const trackedSessionRef = useRef<string | null>(null);
   trackedSessionRef.current = trackedSessionId;
+  const activeRepoLabelRef = useRef<string | null>(null);
+  activeRepoLabelRef.current = activeRepoLabel;
 
   const refreshAll = useCallback(async () => {
     const api = typeof window !== 'undefined' ? window.knotApi : undefined;
@@ -409,10 +445,13 @@ function useSystemStatusStore(enabled = true): SystemStatusContextValue {
 
     let resolvedSessionId = trackedSessionRef.current;
 
-    if (!resolvedSessionId && api.projects?.list && api.sessions?.list) {
+    if (discoverInitialSession && !resolvedSessionId && api.projects?.list && api.sessions?.list) {
       try {
         const projects = await api.projects.list(false);
         if (Array.isArray(projects) && projects.length > 0) {
+          if (!activeRepoLabelRef.current) {
+            setActiveRepoLabel(formatProjectRepoLabel(projects[0]));
+          }
           const sessions = await api.sessions.list(projects[0].id);
           if (Array.isArray(sessions) && sessions.length > 0) {
             resolvedSessionId = sessions[0].id;
@@ -454,7 +493,7 @@ function useSystemStatusStore(enabled = true): SystemStatusContextValue {
         // Ignore transient antigravity status errors
       }
     }
-  }, []);
+  }, [discoverInitialSession]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -473,7 +512,15 @@ function useSystemStatusStore(enabled = true): SystemStatusContextValue {
 
     const unsubBridge =
       api.bridge && typeof api.bridge.onEvent === 'function'
-        ? api.bridge.onEvent(() => {
+        ? api.bridge.onEvent((ev) => {
+            const evtSessionId = ev?.data?.sessionId as string | undefined;
+            if (
+              evtSessionId &&
+              trackedSessionRef.current &&
+              evtSessionId !== trackedSessionRef.current
+            ) {
+              return;
+            }
             if (typeof api.bridge.getStatus === 'function') {
               void api.bridge
                 .getStatus(trackedSessionRef.current ?? undefined)
@@ -488,15 +535,18 @@ function useSystemStatusStore(enabled = true): SystemStatusContextValue {
     const unsubAgy =
       api.antigravity && typeof api.antigravity.onEvent === 'function'
         ? api.antigravity.onEvent((ev) => {
-            const targetSessionId = ev.sessionId || trackedSessionRef.current;
-            if (
-              targetSessionId &&
-              typeof api.antigravity.getStatus === 'function'
-            ) {
+            if (!trackedSessionRef.current) return;
+            if (ev.sessionId && ev.sessionId !== trackedSessionRef.current) {
+              return;
+            }
+            const targetSessionId = trackedSessionRef.current;
+            if (typeof api.antigravity.getStatus === 'function') {
               void api.antigravity
                 .getStatus(targetSessionId)
                 .then((s) => {
-                  if (s) setAntigravityRaw(s);
+                  if (s && trackedSessionRef.current === targetSessionId) {
+                    setAntigravityRaw(s);
+                  }
                 })
                 .catch(() => {});
             }
@@ -509,6 +559,41 @@ function useSystemStatusStore(enabled = true): SystemStatusContextValue {
       unsubAgy?.();
     };
   }, [enabled, refreshAll]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const api = typeof window !== 'undefined' ? window.knotApi : undefined;
+    if (!api) return;
+
+    const targetSessionId = trackedSessionId;
+    if (api.bridge && typeof api.bridge.getStatus === 'function') {
+      void api.bridge
+        .getStatus(targetSessionId ?? undefined)
+        .then((s) => {
+          if (s && trackedSessionRef.current === targetSessionId) {
+            setBridgeRaw(s);
+          }
+        })
+        .catch(() => {});
+    }
+
+    if (
+      targetSessionId &&
+      api.antigravity &&
+      typeof api.antigravity.getStatus === 'function'
+    ) {
+      void api.antigravity
+        .getStatus(targetSessionId)
+        .then((s) => {
+          if (s && trackedSessionRef.current === targetSessionId) {
+            setAntigravityRaw(s);
+          }
+        })
+        .catch(() => {});
+    } else if (!targetSessionId) {
+      setAntigravityRaw(null);
+    }
+  }, [enabled, trackedSessionId]);
 
   const value = useMemo<SystemStatusContextValue>(() => {
     const desktopCommander = deriveDesktopCommanderHealth(desktopCommanderRaw);
@@ -536,21 +621,27 @@ function useSystemStatusStore(enabled = true): SystemStatusContextValue {
       workspace,
       globalConnection,
       trackedSessionId,
+      activeRepoLabel,
       setTrackedSessionId,
+      setActiveRepoLabel,
       setDesktopCommanderStatus: setDesktopCommanderRaw,
       setAntigravityStatus: setAntigravityRaw,
       setBridgeStatus: setBridgeRaw,
       refreshAll,
     };
-  }, [desktopCommanderRaw, antigravityRaw, bridgeRaw, trackedSessionId, refreshAll]);
+  }, [desktopCommanderRaw, antigravityRaw, bridgeRaw, trackedSessionId, activeRepoLabel, refreshAll]);
 
   return value;
 }
 
-export const SystemStatusProvider: React.FC<{ children: React.ReactNode }> = ({
+export const SystemStatusProvider: React.FC<{
+  children: React.ReactNode;
+  discoverInitialSession?: boolean;
+}> = ({
   children,
+  discoverInitialSession = true,
 }) => {
-  const store = useSystemStatusStore(true);
+  const store = useSystemStatusStore(true, discoverInitialSession);
   return (
     <SystemStatusContext.Provider value={store}>
       {children}

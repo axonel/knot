@@ -1,16 +1,12 @@
-import React, { useState } from 'react';
+import React from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Copy, Check } from 'lucide-react';
 import { cn } from '@/renderer/utils/cn.js';
+import { CodeBlock } from './CodeBlock.js';
 
 export interface MarkdownContentProps {
   content: string;
   className?: string;
-}
-
-interface CodeBlockWrapperProps {
-  children: React.ReactNode;
 }
 
 function extractTextContent(node: React.ReactNode): string {
@@ -34,166 +30,100 @@ function extractLanguage(node: React.ReactNode): string | null {
   return null;
 }
 
-const CodeBlockWrapper: React.FC<CodeBlockWrapperProps> = ({ children }) => {
-  const [copied, setCopied] = useState(false);
-  const rawCode = extractTextContent(children).replace(/\n$/, '');
-  const language = extractLanguage(children);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard?.writeText(rawCode);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Clipboard unavailable in restricted environment
-    }
-  };
-
-  return (
-    <div className="my-2.5 rounded-lg border border-white/[0.06] bg-[#09090B] overflow-hidden">
-      <div className="flex items-center justify-between px-3 py-1.5 bg-[#111113] border-b border-white/[0.06]">
-        <span className="text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
-          {language ?? 'code'}
-        </span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          aria-label="Copy code block"
-          title="Copy code block"
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-mono text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1E1E24] transition-colors cursor-pointer"
-        >
-          {copied ? (
-            <>
-              <Check size={11} className="text-[#22C55E]" />
-              <span className="text-[#22C55E]">Copied</span>
-            </>
-          ) : (
-            <>
-              <Copy size={11} />
-              <span>Copy</span>
-            </>
-          )}
-        </button>
-      </div>
-      <pre className="p-3 overflow-x-auto text-[12px] leading-relaxed font-mono text-[#F4F4F5]">
-        {children}
-      </pre>
-    </div>
-  );
-};
-
 const REMARK_PLUGINS = [remarkGfm];
 
 const MARKDOWN_COMPONENTS: Components = {
   h1: ({ children }) => (
-    <h1 className="text-[16px] font-semibold text-[#F4F4F5] tracking-tight mt-3 mb-1.5 first:mt-0">
+    <h1 className="text-[16px] font-semibold text-fg tracking-tight mt-3 mb-1.5 first:mt-0">
       {children}
     </h1>
   ),
   h2: ({ children }) => (
-    <h2 className="text-[14px] font-semibold text-[#F4F4F5] tracking-tight mt-3 mb-1.5 first:mt-0">
+    <h2 className="text-[14px] font-semibold text-fg tracking-tight mt-3 mb-1.5 first:mt-0">
       {children}
     </h2>
   ),
   h3: ({ children }) => (
-    <h3 className="text-[13px] font-semibold text-[#F4F4F5] mt-2.5 mb-1 first:mt-0">
+    <h3 className="text-[13px] font-semibold text-fg mt-2.5 mb-1 first:mt-0">
       {children}
     </h3>
   ),
   p: ({ children }) => (
-    <p className="text-[#F4F4F5] leading-relaxed my-1.5 first:mt-0 last:mb-0">
-      {children}
-    </p>
+    <p className="text-fg leading-relaxed my-1.5 first:mt-0 last:mb-0">{children}</p>
   ),
   ul: ({ children }) => (
-    <ul className="list-disc pl-5 space-y-1 text-[#F4F4F5] my-1.5">
-      {children}
-    </ul>
+    <ul className="list-disc pl-5 space-y-1 text-fg my-1.5">{children}</ul>
   ),
   ol: ({ children }) => (
-    <ol className="list-decimal pl-5 space-y-1 text-[#F4F4F5] my-1.5">
-      {children}
-    </ol>
+    <ol className="list-decimal pl-5 space-y-1 text-fg my-1.5">{children}</ol>
   ),
   li: ({ children }) => (
-    <li className="text-[13px] leading-relaxed marker:text-[#71717A]">
-      {children}
-    </li>
+    <li className="text-[13px] leading-relaxed marker:text-fg-muted">{children}</li>
   ),
   blockquote: ({ children }) => (
-    <blockquote className="rounded-md border border-white/[0.06] bg-[#16161A] px-3 py-2 text-[#A1A1AA] my-2">
+    <blockquote className="rounded-[6px] border border-border-subtle bg-surface px-3 py-2 text-fg-secondary my-2">
       {children}
     </blockquote>
   ),
-  hr: () => <hr className="border-0 border-t border-white/[0.06] my-3" />,
+  hr: () => <hr className="border-0 border-t border-border-subtle my-3" />,
   a: ({ href, children }) => (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-[#FF6E42] hover:underline underline-offset-2"
+      className="text-accent hover:underline underline-offset-2"
     >
       {children}
     </a>
   ),
   table: ({ children }) => (
-    <div className="my-2.5 overflow-x-auto rounded-lg border border-white/[0.06]">
-      <table className="w-full text-left border-collapse text-[12px]">
-        {children}
-      </table>
+    <div className="my-2 overflow-x-auto rounded-[6px] border border-border-subtle">
+      <table className="w-full text-left border-collapse text-[12px]">{children}</table>
     </div>
   ),
   thead: ({ children }) => (
-    <thead className="bg-[#16161A] border-b border-white/[0.06] text-[#A1A1AA]">
+    <thead className="bg-sidebar border-b border-border-subtle text-fg-secondary">
       {children}
     </thead>
   ),
-  th: ({ children }) => (
-    <th className="px-3 py-1.5 font-medium">{children}</th>
-  ),
+  th: ({ children }) => <th className="px-3 py-1.5 font-medium">{children}</th>,
   td: ({ children }) => (
-    <td className="px-3 py-1.5 border-t border-white/[0.06] text-[#F4F4F5]">
-      {children}
-    </td>
+    <td className="px-3 py-1.5 border-t border-border-subtle text-fg">{children}</td>
   ),
-  pre: ({ children }) => <CodeBlockWrapper>{children}</CodeBlockWrapper>,
+  pre: ({ children }) => (
+    <CodeBlock
+      code={extractTextContent(children).replace(/\n$/, '')}
+      language={extractLanguage(children)}
+    >
+      {children}
+    </CodeBlock>
+  ),
   code: ({ className: codeClassName, children }) => {
     const isBlock = Boolean(codeClassName && /language-/.test(codeClassName));
     if (isBlock) {
       return (
-        <code className={cn('font-mono text-[12px] text-[#F4F4F5]', codeClassName)}>
+        <code className={cn('font-mono text-[12px] text-fg', codeClassName)}>
           {children}
         </code>
       );
     }
     return (
-      <code className="font-mono text-[12px] px-1.5 py-0.5 rounded bg-[#1E1E24] text-[#F4F4F5] border border-white/[0.06]">
+      <code className="font-mono text-[12px] px-1 py-0.5 rounded-[4px] bg-hover text-fg border border-border-subtle">
         {children}
       </code>
     );
   },
-  strong: ({ children }) => (
-    <strong className="font-semibold text-[#F4F4F5]">{children}</strong>
-  ),
+  strong: ({ children }) => <strong className="font-semibold text-fg">{children}</strong>,
 };
 
-export const MarkdownContent: React.FC<MarkdownContentProps> = ({
+export const MarkdownContent: React.FC<MarkdownContentProps> = React.memo(({
   content,
   className,
-}) => {
-  return (
-    <div
-      className={cn(
-        'text-[13px] leading-relaxed text-[#F4F4F5] break-words space-y-2',
-        className
-      )}
-    >
-      <Markdown
-        remarkPlugins={REMARK_PLUGINS}
-        components={MARKDOWN_COMPONENTS}
-      >
-        {content}
-      </Markdown>
-    </div>
-  );
-};
+}) => (
+  <div className={cn('text-[13px] leading-relaxed text-fg break-words space-y-2', className)}>
+    <Markdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
+      {content}
+    </Markdown>
+  </div>
+));
+MarkdownContent.displayName = 'MarkdownContent';

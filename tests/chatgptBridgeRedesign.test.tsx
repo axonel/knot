@@ -416,4 +416,58 @@ describe('ChatGPT Bridge Management in Phase 6 Settings & Workspace', () => {
       expect(screen.getByTestId('connection-row-bridge')).toBeInTheDocument();
     });
   });
+
+  it('8. checks existing challenge via Check response and allows explicit New challenge when awaiting reply', async () => {
+    const baseBridgeStatus = await mockApi.bridge.getStatus();
+    mockApi.bridge.getStatus.mockResolvedValue({
+      ...baseBridgeStatus,
+      handshakeState: 'awaiting_response',
+      activeChallenge: {
+        id: 'ch-id-1',
+        challengeId: 'knot-challenge-11111111',
+        projectId: 'proj-1',
+        sessionId: 'sess-1',
+        outboxFilePath: '/mock/outbox/handshake-knot-challenge-11111111.md',
+        inboxExpectedFilePath: '/mock/inbox/handshake-knot-challenge-11111111.md',
+        instructions: 'Existing challenge prompt',
+        expiresAt: new Date(Date.now() + 60000).toISOString(),
+        status: 'pending',
+      },
+    });
+
+    render(
+      <SystemStatusProvider discoverInitialSession={false}>
+        <ConnectionsSettingsSection
+          projects={mockProjects}
+          sessionsByProject={new Map([['proj-1', mockSessions]])}
+          selectedProject={mockProjects[0]}
+          selectedSession={mockSessions[0]}
+          confirmBeforeStop={true}
+          onSelectSession={vi.fn()}
+          onOpenAgents={vi.fn()}
+          onOpenDiagnostics={vi.fn()}
+        />
+      </SystemStatusProvider>
+    );
+
+    fireEvent.click(await screen.findByTestId('connections-bridge-details-btn'));
+
+    const checkBtn = await screen.findByTestId('bridge-verify-connection-btn');
+    expect(checkBtn).toHaveTextContent('Check response');
+
+    const newChallengeBtn = screen.getByTestId('bridge-new-challenge-btn');
+    expect(newChallengeBtn).toHaveTextContent('New challenge');
+
+    fireEvent.click(checkBtn);
+    await waitFor(() => {
+      expect(mockApi.bridge.startConnectionTest).toHaveBeenCalledWith('proj-1', 'sess-1');
+    });
+
+    fireEvent.click(newChallengeBtn);
+    await waitFor(() => {
+      expect(mockApi.bridge.startConnectionTest).toHaveBeenCalledWith('proj-1', 'sess-1', {
+        forceNew: true,
+      });
+    });
+  });
 });

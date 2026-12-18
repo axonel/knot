@@ -19,9 +19,18 @@ export interface InboxWatcherHandlers {
   onError?: (error: Error) => void;
 }
 
+/** Ignore hidden files, temporary writes, and error metadata without matching parent dot-directories like ~/.config. */
+export function isIgnoredInboxFileName(fileName: string): boolean {
+  return (
+    fileName.startsWith('.') ||
+    /\.tmp($|\.)/.test(fileName) ||
+    fileName.endsWith('.error.json')
+  );
+}
+
 export class InboxWatcher {
   private watcher: FSWatcher | null = null;
-  private inFlight = new Set<string>();
+  private inFlight = new Map<string, Promise<void>>();
   private handlers: InboxWatcherHandlers;
   private watchedPaths = new Set<string>();
 
@@ -30,24 +39,31 @@ export class InboxWatcher {
   }
 
   public watchInbox(inboxDir: string): void {
-    if (this.watchedPaths.has(inboxDir)) {
+    const resolvedInboxDir = path.resolve(inboxDir);
+    if (this.watchedPaths.has(resolvedInboxDir)) {
       return;
     }
-    this.watchedPaths.add(inboxDir);
+    this.watchedPaths.add(resolvedInboxDir);
 
-    if (!fs.existsSync(inboxDir)) {
-      fs.mkdirSync(inboxDir, { recursive: true });
+    if (!fs.existsSync(resolvedInboxDir)) {
+      fs.mkdirSync(resolvedInboxDir, { recursive: true });
     }
 
     if (!this.watcher) {
-      this.watcher = watch(inboxDir, {
+      this.watcher = watch(resolvedInboxDir, {
         ignoreInitial: false,
         depth: 0,
         awaitWriteFinish: {
           stabilityThreshold: 200,
           pollInterval: 50,
         },
-        ignored: [/(^|[/\\])\../, /\.tmp($|\.)/, /\.error\.json$/],
+        ignored: (targetPath) => {
+          const normalizedTarget = path.resolve(targetPath);
+          if (this.watchedPaths.has(normalizedTarget)) {
+            return false;
+          }
+          return isIgnoredInboxFileName(path.basename(normalizedTarget));
+        },
       });
 
       this.watcher.on('add', (filePath) => this.handleFile(filePath));
@@ -58,7 +74,7 @@ export class InboxWatcher {
         this.handlers.onError?.(error);
       });
     } else {
-      this.watcher.add(inboxDir);
+      this.watcher.add(resolvedInboxDir);
     }
   }
 
@@ -72,7 +88,7 @@ export class InboxWatcher {
 
     const entries = fs.readdirSync(inboxDir);
     for (const file of entries) {
-      if (file.endsWith('.md') && !file.includes('.tmp.')) {
+      if (!isIgnoredInboxFileName(file) && file.endsWith('.md')) {
         const fullPath = path.join(inboxDir, file);
         await this.handleFile(fullPath, expectedScope);
       }
@@ -83,20 +99,33 @@ export class InboxWatcher {
     filePath: string,
     forcedScope?: { projectId: string; sessionId: string }
   ): Promise<void> {
-    if (!filePath.endsWith('.md') || filePath.includes('.tmp.')) {
+    const baseName = path.basename(filePath);
+    if (isIgnoredInboxFileName(baseName) || !baseName.endsWith('.md')) {
       return;
     }
 
     const normalizedPath = path.resolve(filePath);
-    if (this.inFlight.has(normalizedPath)) {
-      return;
-    }
-
     if (normalizedPath.includes('\0')) {
       return;
     }
 
-    this.inFlight.add(normalizedPath);
+    const pending = this.inFlight.get(normalizedPath);
+    if (pending) {
+      await pending;
+      return;
+    }
+
+    const task = this.processFile(normalizedPath, forcedScope).finally(() => {
+      this.inFlight.delete(normalizedPath);
+    });
+    this.inFlight.set(normalizedPath, task);
+    await task;
+  }
+
+  private async processFile(
+    normalizedPath: string,
+    forcedScope?: { projectId: string; sessionId: string }
+  ): Promise<void> {
 
     try {
       // 1. Inspect file stats with lstat to detect symlinks before accessing
@@ -176,8 +205,6 @@ export class InboxWatcher {
       this.moveToProcessed(normalizedPath, validMessage.metadata.id);
     } catch (err: unknown) {
       console.error('[InboxWatcher] Unexpected error processing file:', normalizedPath, err);
-    } finally {
-      this.inFlight.delete(normalizedPath);
     }
   }
 

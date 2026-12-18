@@ -730,5 +730,107 @@ describe('ChatGPT ↔ Knot Filesystem Communication Bridge', () => {
       expect(status.handshakeState).toBe('verified');
       expect(status.lastVerifiedAt).not.toBeNull();
     });
+
+    it('detects live chokidar inbox files under hidden parent directories like .config while ignoring hidden inbox files', async () => {
+      const hiddenBridgeRoot = path.join(tempDir, '.config', 'knot', 'bridge', 'v1');
+      const hiddenBridge = new BridgeService({
+        customBridgeRoot: hiddenBridgeRoot,
+        dbService,
+      });
+
+      try {
+        const challenge = await hiddenBridge.verifyOrStartConnectionTest(project.id, session.id);
+        const inboxDir = path.dirname(challenge.inboxExpectedFilePath);
+
+        // Allow chokidar initial watcher registration to become ready
+        await new Promise((r) => setTimeout(r, 150));
+
+        // Write ignored files inside the watched inbox: hidden dotfiles, tmp, error metadata
+        fs.writeFileSync(path.join(inboxDir, '.hidden-message.md'), 'ignore me', 'utf-8');
+        fs.writeFileSync(path.join(inboxDir, 'draft.tmp.md'), 'ignore temp', 'utf-8');
+        fs.writeFileSync(path.join(inboxDir, 'old.error.json'), '{}', 'utf-8');
+
+        const verifiedPromise = new Promise<void>((resolve, reject) => {
+          const timeout = setTimeout(() => {
+            reject(new Error('Timed out waiting for chokidar to detect response inside .config bridge root'));
+          }, 5000);
+          hiddenBridge.onEvent((evt) => {
+            if (evt.type === 'connection-verified') {
+              clearTimeout(timeout);
+              resolve();
+            }
+          });
+        });
+
+        const responseMetadata: KnotMessageMetadata = {
+          id: randomUUID(),
+          protocol: 'v1',
+          projectId: project.id,
+          sessionId: session.id,
+          sender: 'chatgpt',
+          recipient: 'knot',
+          type: 'handshake_response',
+          challengeId: challenge.challengeId,
+          createdAt: new Date().toISOString(),
+        };
+        fs.writeFileSync(
+          challenge.inboxExpectedFilePath,
+          formatBridgeMessage(responseMetadata, '# Verified inside ~/.config bridge directory'),
+          'utf-8'
+        );
+
+        await verifiedPromise;
+
+        expect(hiddenBridge.getStatus(session.id).handshakeState).toBe('verified');
+        // Ignored files must still remain untouched (not processed or moved to rejected)
+        expect(fs.existsSync(path.join(inboxDir, '.hidden-message.md'))).toBe(true);
+        expect(fs.existsSync(path.join(inboxDir, 'draft.tmp.md'))).toBe(true);
+        expect(fs.existsSync(path.join(inboxDir, 'old.error.json'))).toBe(true);
+      } finally {
+        await hiddenBridge.close();
+      }
+    });
+
+    it('reuses and checks the existing pending challenge instead of generating a new challenge on re-verify', async () => {
+      const first = await bridgeService.verifyOrStartConnectionTest(project.id, session.id);
+      const second = await bridgeService.verifyOrStartConnectionTest(project.id, session.id);
+
+      // Same active pending challenge returned without emitting a duplicate challenge
+      expect(second.challengeId).toBe(first.challengeId);
+      const startedEvents = dbService.events
+        .listBySession(session.id)
+        .filter((e) => e.eventType === 'bridge_handshake_started');
+      expect(startedEvents).toHaveLength(1);
+
+      // Write valid response file directly to inbox and click verify again
+      const responseMetadata: KnotMessageMetadata = {
+        id: randomUUID(),
+        protocol: 'v1',
+        projectId: project.id,
+        sessionId: session.id,
+        sender: 'chatgpt',
+        recipient: 'knot',
+        type: 'handshake_response',
+        challengeId: first.challengeId,
+        createdAt: new Date().toISOString(),
+      };
+      fs.writeFileSync(
+        first.inboxExpectedFilePath,
+        formatBridgeMessage(responseMetadata, '# Verified via existing challenge check'),
+        'utf-8'
+      );
+
+      const checked = await bridgeService.verifyOrStartConnectionTest(project.id, session.id);
+      expect(checked.challengeId).toBe(first.challengeId);
+      expect(checked.status).toBe('verified');
+      expect(bridgeService.getStatus(session.id).handshakeState).toBe('verified');
+
+      // Explicit forceNew issues a fresh challenge ID
+      const rotated = await bridgeService.verifyOrStartConnectionTest(project.id, session.id, {
+        forceNew: true,
+      });
+      expect(rotated.challengeId).not.toBe(first.challengeId);
+      expect(rotated.status).toBe('pending');
+    });
   });
 });

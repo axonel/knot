@@ -451,9 +451,47 @@ export class BridgeService {
     };
   }
 
-  public startConnectionTest(projectId: string, sessionId: string): HandshakeChallenge {
-    const paths = initSessionWorkspace(this.bridgeRoot, projectId, sessionId);
-    const challenge = this.handshakeManager.startChallenge(projectId, sessionId, paths);
+  public async verifyOrStartConnectionTest(
+    projectId: string,
+    sessionId: string,
+    options?: { forceNew?: boolean }
+  ): Promise<HandshakeChallenge> {
+    const paths = this.initSessionBridge(projectId, sessionId);
+    const forceNew = Boolean(options?.forceNew);
+
+    if (!forceNew) {
+      await this.watcher.scanInbox(paths.inboxDir, { projectId, sessionId });
+      const existing = this.handshakeManager.getActiveChallenge(sessionId);
+      if (
+        existing &&
+        (existing.status === 'pending' ||
+          (existing.status === 'verified' && this.handshakeManager.isSessionVerified(sessionId)))
+      ) {
+        return existing;
+      }
+    }
+
+    return this.startConnectionTest(projectId, sessionId, forceNew);
+  }
+
+  public startConnectionTest(
+    projectId: string,
+    sessionId: string,
+    forceNew = false
+  ): HandshakeChallenge {
+    const paths = this.initSessionBridge(projectId, sessionId);
+    if (!forceNew) {
+      const existing = this.handshakeManager.getActiveChallenge(sessionId);
+      if (
+        existing &&
+        (existing.status === 'pending' ||
+          (existing.status === 'verified' && this.handshakeManager.isSessionVerified(sessionId)))
+      ) {
+        return existing;
+      }
+    }
+
+    const challenge = this.handshakeManager.startChallenge(projectId, sessionId, paths, forceNew);
 
     this.dbService.events.append({
       sessionId,

@@ -128,17 +128,23 @@ export const ConnectionsSettingsSection: React.FC<ConnectionsSettingsSectionProp
     }
   };
 
-  const handleStartVerifyTest = async () => {
+  const handleStartVerifyTest = async (forceNew = false) => {
     if (!selectedProject || !selectedSession || !window.knotApi?.bridge?.startConnectionTest) return;
     setVerifying(true);
     setError(null);
     setDialogError(null);
     try {
       await window.knotApi.bridge.initSessionBridge(selectedProject.id, selectedSession.id);
-      const nextChallenge = await window.knotApi.bridge.startConnectionTest(
-        selectedProject.id,
-        selectedSession.id
-      );
+      const nextChallenge = forceNew
+        ? await window.knotApi.bridge.startConnectionTest(
+            selectedProject.id,
+            selectedSession.id,
+            { forceNew: true }
+          )
+        : await window.knotApi.bridge.startConnectionTest(
+            selectedProject.id,
+            selectedSession.id
+          );
       setChallenge(nextChallenge);
       await loadBridgeDetails();
       await refreshAll();
@@ -454,14 +460,24 @@ export const ConnectionsSettingsSection: React.FC<ConnectionsSettingsSectionProp
             >
               Close
             </Button>
+            {selectedProject && selectedSession && (bridgeLabel === 'Awaiting reply' || bridgeLabel === 'Verified') && (
+              <Button
+                variant="secondary"
+                disabled={verifying}
+                onClick={() => void handleStartVerifyTest(true)}
+                data-testid="bridge-new-challenge-btn"
+              >
+                New challenge
+              </Button>
+            )}
             {selectedProject && selectedSession && (
               <Button
                 variant="primary"
                 loading={verifying}
-                onClick={() => void handleStartVerifyTest()}
+                onClick={() => void handleStartVerifyTest(false)}
                 data-testid="bridge-verify-connection-btn"
               >
-                Verify connection
+                {bridgeLabel === 'Awaiting reply' ? 'Check response' : 'Verify connection'}
               </Button>
             )}
           </>
@@ -482,11 +498,19 @@ export const ConnectionsSettingsSection: React.FC<ConnectionsSettingsSectionProp
                 onSelectProject={(pid) => {
                   const p = projects.find((x) => x.id === pid);
                   const list = p ? sessionsByProject.get(p.id) || [] : [];
-                  if (p && list[0]) onSelectSession(p, list[0]);
+                  if (p && list[0]) {
+                    setChallenge(null);
+                    setDialogError(null);
+                    onSelectSession(p, list[0]);
+                  }
                 }}
                 onSelectSession={(sid) => {
                   const s = sessions.find((x) => x.id === sid);
-                  if (selectedProject && s) onSelectSession(selectedProject, s);
+                  if (selectedProject && s) {
+                    setChallenge(null);
+                    setDialogError(null);
+                    onSelectSession(selectedProject, s);
+                  }
                 }}
               />
             </div>

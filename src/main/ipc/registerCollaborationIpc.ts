@@ -75,10 +75,10 @@ export function registerCollaborationIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle(
     'bridge:startConnectionTest',
-    (event, projectId: string, sessionId: string) => {
+    (event, projectId: string, sessionId: string, options?: { forceNew?: boolean }) => {
       validateIpcSender(ctx, event);
       validateCrossProjectAccessFn(projectId, sessionId, requireDb(ctx));
-      return requireBridge(ctx).startConnectionTest(projectId, sessionId);
+      return requireBridge(ctx).verifyOrStartConnectionTest(projectId, sessionId, options);
     }
   );
 

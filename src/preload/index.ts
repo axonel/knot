@@ -97,8 +97,11 @@ const api: KnotApi = {
       ipcRenderer.invoke('bridge:initSessionBridge', projectId, sessionId),
     sendMessage: (projectId: string, sessionId: string, content: string) =>
       ipcRenderer.invoke('bridge:sendMessage', projectId, sessionId, content),
-    startConnectionTest: (projectId: string, sessionId: string) =>
-      ipcRenderer.invoke('bridge:startConnectionTest', projectId, sessionId),
+    startConnectionTest: (
+      projectId: string,
+      sessionId: string,
+      options?: { forceNew?: boolean }
+    ) => ipcRenderer.invoke('bridge:startConnectionTest', projectId, sessionId, options),
     openDirectory: (dirPath: string) => ipcRenderer.invoke('bridge:openDirectory', dirPath),
     getInstructions: (projectId: string, sessionId: string) =>
       ipcRenderer.invoke('bridge:getInstructions', projectId, sessionId),

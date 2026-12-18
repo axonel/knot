@@ -550,7 +550,11 @@ export interface BridgeApi {
   getStatus: (sessionId?: string) => Promise<BridgeStatusInfo>;
   initSessionBridge: (projectId: string, sessionId: string) => Promise<SessionBridgePaths>;
   sendMessage: (projectId: string, sessionId: string, content: string) => Promise<Message>;
-  startConnectionTest: (projectId: string, sessionId: string) => Promise<HandshakeChallenge>;
+  startConnectionTest: (
+    projectId: string,
+    sessionId: string,
+    options?: { forceNew?: boolean }
+  ) => Promise<HandshakeChallenge>;
   openDirectory: (dirPath: string) => Promise<boolean>;
   getInstructions: (projectId: string, sessionId: string) => Promise<BridgeInstructions>;
   onEvent: (callback: (event: BridgeEvent) => void) => () => void;

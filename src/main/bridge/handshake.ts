@@ -62,8 +62,18 @@ export class HandshakeManager {
   public startChallenge(
     projectId: string,
     sessionId: string,
-    paths: SessionBridgePaths
+    paths: SessionBridgePaths,
+    forceNew = false
   ): HandshakeChallenge {
+    if (!forceNew) {
+      const existing = this.getActiveChallenge(sessionId);
+      if (existing && existing.status === 'pending') {
+        return existing;
+      }
+    } else {
+      this.verifiedSessions.delete(sessionId);
+    }
+
     const challengeId = `knot-challenge-${randomUUID().slice(0, 8)}`;
     const expiresAt = new Date(Date.now() + HANDSHAKE_EXPIRY_MS).toISOString();
 
